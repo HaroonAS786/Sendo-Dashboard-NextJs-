@@ -1,19 +1,24 @@
 'use client'
 
-import React, { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import React, { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { setAuthToken } from '@/utils/auth'
 
 interface FormErrors {
   email?: string
   password?: string
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Get redirect URL from query params (set by middleware)
+  const redirectUrl = searchParams.get('redirect') || '/dashboard'
 
   const validateEmail = (email: string): string | undefined => {
     if (!email) {
@@ -58,8 +63,17 @@ export default function LoginPage() {
       // TODO: Replace with actual API call
       await new Promise((resolve) => setTimeout(resolve, 1000))
       console.log('Login attempt:', { email, password })
-      // Redirect to dashboard after successful login
-      router.push('/dashboard')
+      
+      // In a real app, you would get the token from the API response
+      // For now, we'll use a mock token
+      const mockToken = 'mock-auth-token-' + Date.now()
+      
+      // Set auth token in cookie
+      setAuthToken(mockToken)
+      
+      // Redirect to the original destination or dashboard
+      router.push(redirectUrl)
+      router.refresh() // Refresh to update middleware
     } catch (error) {
       console.error('Login error:', error)
       setErrors({ email: 'Invalid email or password' })
@@ -161,6 +175,18 @@ export default function LoginPage() {
         </form>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-gray-600">Loading...</div>
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   )
 }
 
