@@ -130,18 +130,17 @@ export default function TransactionDetailPage() {
       {/* Header */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={handleBack}
-              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-            >
-              ← Back to Transactions
-            </button>
-            <div className="h-6 w-px bg-gray-300" />
+          <div className="flex flex-col">
             <span className="text-sm text-gray-600">#{transactionId}</span>
             <h1 className="text-2xl font-bold text-gray-900">Transaction Details</h1>
           </div>
           <div className="flex gap-3">
+          <button
+              onClick={handleBack}
+              className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1 text-sm font-medium"
+            >
+              ← Back to Transactions
+            </button>
             <button
               onClick={handleExport}
               className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
@@ -150,7 +149,7 @@ export default function TransactionDetailPage() {
             </button>
             <button
               onClick={handleOpenChat}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
             >
               Open Chat
             </button>

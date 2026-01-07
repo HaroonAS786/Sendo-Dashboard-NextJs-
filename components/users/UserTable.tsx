@@ -82,7 +82,7 @@ export default function UserTable({ users }: UserTableProps) {
               <tr key={user.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold">
+                    <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center text-white text-sm font-semibold">
                       {user.initials}
                     </div>
                     <div>
@@ -154,21 +154,21 @@ export default function UserTable({ users }: UserTableProps) {
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
                   <button
                     onClick={() => handleViewDetails(user.id)}
-                    className="text-blue-600 hover:text-blue-900"
+                    className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1 text-sm font-medium"
                   >
                     View Details
                   </button>
                   {user.kycStatus === 'pending' ? (
                     <button
                       onClick={() => handleReviewKYC(user.id)}
-                      className="text-orange-600 hover:text-orange-900"
+                      className="text-white bg-[#F59E0B] rounded-md px-2 py-1 text-sm font-medium"
                     >
                       Review KYC
                     </button>
                   ) : (
                     <button
                       onClick={() => handleHistory(user.id)}
-                      className="text-blue-600 hover:text-blue-900"
+                      className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1 text-sm font-medium"
                     >
                       History
                     </button>
@@ -176,14 +176,14 @@ export default function UserTable({ users }: UserTableProps) {
                   {user.kycStatus === 'frozen' ? (
                     <button
                       onClick={() => handleUnfreeze(user.id)}
-                      className="text-green-600 hover:text-green-900"
+                      className="text-white bg-[#10B981] rounded-md px-2 py-1 text-sm font-medium"
                     >
                       Unfreeze
                     </button>
                   ) : (
                     <button
                       onClick={() => handleFreeze(user.id)}
-                      className="text-red-600 hover:text-red-900"
+                      className="text-white bg-[#EF4444] rounded-md px-2 py-1 text-sm font-medium"
                     >
                       Freeze
                     </button>

@@ -5,6 +5,7 @@ import TradingFeesTab from '@/components/settings/TradingFeesTab'
 import AMLComplianceTab from '@/components/settings/AMLComplianceTab'
 import PaymentMethodsTab from '@/components/settings/PaymentMethodsTab'
 import NotificationsTab from '@/components/settings/NotificationsTab'
+import AddPaymentMethodModal from '@/components/settings/AddPaymentMethodModal'
 
 type TabType = 'trading' | 'aml' | 'payment' | 'notifications'
 
@@ -22,6 +23,8 @@ interface PaymentMethod {
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>('trading')
+  const [isAddPaymentModalOpen, setIsAddPaymentModalOpen] = useState(false)
+  const [paymentMethodType, setPaymentMethodType] = useState<'instant' | 'bank'>('instant')
   const [settings, setSettings] = useState({
     // Trading & Fees
     xafDepositFee: '1.5',
@@ -222,9 +225,15 @@ export default function SettingsPage() {
     // In real app, update payment methods state
   }
 
-  const handleAddPaymentMethod = () => {
-    console.log('Add new payment method')
-    // In real app, open modal or navigate to add form
+  const handleAddPaymentMethod = (type?: 'instant' | 'bank') => {
+    setPaymentMethodType(type || 'instant')
+    setIsAddPaymentModalOpen(true)
+  }
+
+  const handleSavePaymentMethod = (data: any) => {
+    console.log('Save payment method:', data)
+    // In real app, save the payment method to state/API
+    setIsAddPaymentModalOpen(false)
   }
 
   const handleReset = () => {
@@ -305,7 +314,7 @@ export default function SettingsPage() {
             instantMethods={paymentMethods.instant}
             bankMethods={paymentMethods.bank}
             onUpdateMethod={handleUpdatePaymentMethod}
-            onAddMethod={handleAddPaymentMethod}
+            onAddMethod={(type) => handleAddPaymentMethod(type)}
           />
         )}
         {activeTab === 'notifications' && <NotificationsTab settings={settings} onUpdate={handleUpdate} />}
@@ -326,6 +335,14 @@ export default function SettingsPage() {
           Save All Settings
         </button>
       </div>
+
+      {/* Add Payment Method Modal */}
+      <AddPaymentMethodModal
+        isOpen={isAddPaymentModalOpen}
+        onClose={() => setIsAddPaymentModalOpen(false)}
+        onSave={handleSavePaymentMethod}
+        type={paymentMethodType}
+      />
     </div>
   )
 }

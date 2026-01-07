@@ -72,21 +72,21 @@ export default function TransactionTable({ transactions, onViewDetails, onChat, 
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
                   <button
                     onClick={() => onViewDetails(transaction.id)}
-                    className="text-blue-600 hover:text-blue-900"
+                    className="text-white bg-[#3B82F6] rounded-md px-2 py-1"
                   >
                     View Details
                   </button>
                   {transaction.status === 'disputed' && onResolve ? (
                     <button
                       onClick={() => onResolve(transaction.id)}
-                      className="text-red-600 hover:text-red-900"
+                      className="text-white bg-[#EF4444] rounded-md px-2 py-1"
                     >
                       Resolve
                     </button>
                   ) : (
                     <button
                       onClick={() => onChat(transaction.id)}
-                      className="text-blue-600 hover:text-blue-900"
+                      className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1"
                     >
                       Chat
                     </button>

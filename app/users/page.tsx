@@ -134,7 +134,7 @@ export default function UsersPage() {
           </button>
           <button
             onClick={handleAddUser}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
           >
             Add User
           </button>
@@ -166,8 +166,8 @@ export default function UsersPage() {
       </div>
 
       {/* Search and Filters */}
-      <div className="mb-6 space-y-4">
-        <div className="flex gap-4 items-center">
+      <div className="mb-6 space-y-4 flex flex-row gap-5">
+        <div className="flex gap-4  w-[40%]">
           <SearchBar
             value={searchQuery}
             onChange={setSearchQuery}
@@ -175,24 +175,24 @@ export default function UsersPage() {
           />
         </div>
         <div className="flex gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-600 font-medium">KYC STATUS:</span>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-gray-700 font-medium">KYC STATUS</span>
             <FilterButton
               label={kycStatus}
               isActive={true}
               onClick={() => {}}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-600 font-medium">ACCOUNT STATUS:</span>
+          <div className="flex  flex-col gap-1">
+            <span className="text-xs text-gray-700 font-medium">ACCOUNT STATUS</span>
             <FilterButton
               label={accountStatus}
               isActive={true}
               onClick={() => {}}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-600 font-medium">AML STATUS:</span>
+          <div className="flex  flex-col gap-1">
+            <span className="text-xs text-gray-700 font-medium">AML STATUS</span>
             <FilterButton
               label={amlStatus}
               isActive={true}

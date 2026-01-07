@@ -9,7 +9,7 @@ interface UserAvatarProps {
 export default function UserAvatar({ name, initials, verified = false }: UserAvatarProps) {
   return (
     <div className="flex items-center gap-2">
-      <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-semibold">
+      <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center text-white text-xs font-semibold">
         {initials}
       </div>
       <span className="text-sm font-medium text-gray-900">{name}</span>

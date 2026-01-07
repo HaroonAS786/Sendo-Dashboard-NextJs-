@@ -40,7 +40,7 @@ export default function ChatPreview({ messages, sellerName, buyerName, onOpenFul
       <div className="flex gap-3">
         <button
           onClick={onOpenFullChat}
-          className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="flex-1 px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
         >
           Open Full Chat
         </button>

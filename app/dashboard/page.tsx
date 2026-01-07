@@ -96,7 +96,7 @@ export default function DashboardPage() {
         <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
         <button
           onClick={handleRefresh}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
         >
           Refresh
         </button>
@@ -169,16 +169,18 @@ export default function DashboardPage() {
               <MetricCard
                 label="Deposits"
                 value="18.2M"
-                change={{ value: '+15%', type: 'positive' }}
-                subtitle="23 transactions"
+                change={{ value: '15%', type: 'positive' }}
+                secondaryLabel="Count"
+                secondaryValue="23 transactions"
               />
             </div>
             <div className="md:col-span-2">
               <MetricCard
                 label="Withdrawals"
                 value="14.6M"
-                change={{ value: '+8%', type: 'positive' }}
-                subtitle="15 transactions"
+                change={{ value: '8%', type: 'positive' }}
+                secondaryLabel="Count"
+                secondaryValue="15 transactions"
               />
             </div>
             <div className="md:col-span-2">

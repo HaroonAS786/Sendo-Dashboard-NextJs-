@@ -10,10 +10,10 @@ export default function FilterButton({ label, isActive = false, onClick }: Filte
   return (
     <button
       onClick={onClick}
-      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-        isActive
-          ? 'bg-blue-600 text-white'
-          : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+      className={`px-4 h-[38px] rounded-md text-sm font-medium transition-colors ${
+        // isActive
+          // ? 'bg-blue-600 text-white'
+           'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
       }`}
     >
       {label}

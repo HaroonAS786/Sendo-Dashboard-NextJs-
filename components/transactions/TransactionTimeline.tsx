@@ -55,7 +55,7 @@ export default function TransactionTimeline({ timeline, onReleaseEscrow, onCance
       <div className="space-y-2 pt-4 border-t border-gray-300">
         <button
           onClick={onReleaseEscrow}
-          className="w-full px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="w-full px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
         >
           Release Escrow
         </button>

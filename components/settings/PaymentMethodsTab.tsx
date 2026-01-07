@@ -21,7 +21,7 @@ interface PaymentMethodsTabProps {
   instantMethods: PaymentMethod[]
   bankMethods: PaymentMethod[]
   onUpdateMethod: (id: string, field: string, value: string | boolean) => void
-  onAddMethod: () => void
+  onAddMethod: (type?: 'instant' | 'bank') => void
 }
 
 export default function PaymentMethodsTab({ instantMethods, bankMethods, onUpdateMethod, onAddMethod }: PaymentMethodsTabProps) {
@@ -99,7 +99,7 @@ export default function PaymentMethodsTab({ instantMethods, bankMethods, onUpdat
       <SettingsSection title="Instant Payment Methods (45 min timer)">
         <div className="flex justify-end mb-4">
           <button
-            onClick={onAddMethod}
+            onClick={() => onAddMethod('instant')}
             className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
           >
             + Add Payment Method
@@ -114,7 +114,7 @@ export default function PaymentMethodsTab({ instantMethods, bankMethods, onUpdat
       <SettingsSection title="Bank Transfer Methods (180 min timer)">
         <div className="flex justify-end mb-4">
           <button
-            onClick={onAddMethod}
+            onClick={() => onAddMethod('bank')}
             className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
           >
             + Add Payment Method
@@ -135,7 +135,7 @@ export default function PaymentMethodsTab({ instantMethods, bankMethods, onUpdat
         <h3 className="text-lg font-semibold text-gray-900 mb-2">Add New Payment Method</h3>
         <p className="text-sm text-gray-600 mb-4">Configure a new payment method for users to send/receive funds.</p>
         <button
-          onClick={onAddMethod}
+          onClick={() => onAddMethod()}
           className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
         >
           + Add Payment Method

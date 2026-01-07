@@ -128,7 +128,7 @@ export default function TransactionsPage() {
           </button>
           <button
             onClick={handleRefresh}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
           >
             Refresh
           </button>
@@ -160,8 +160,8 @@ export default function TransactionsPage() {
       </div>
 
       {/* Search and Filters */}
-      <div className="mb-6 space-y-4">
-        <div className="flex gap-4 items-center">
+      <div className="mb-6 space-y-4 flex flex-row justify-between">
+        <div className="flex gap-4 items-center w-[60%]">
           <SearchBar value={searchQuery} onChange={setSearchQuery} />
         </div>
         <div className="flex gap-3 flex-wrap">

@@ -101,15 +101,10 @@ export default function UserDetailPage() {
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-4">
-            <button
-              onClick={handleBack}
-              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-            >
-              ← Back to Users
-            </button>
+
             <div className="h-6 w-px bg-gray-300" />
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white text-lg font-semibold">
+              <div className="w-12 h-12 rounded-full bg-gray-300 flex items-center justify-center text-white text-lg font-semibold">
                 {mockUserData.initials}
               </div>
               <div>
@@ -134,6 +129,12 @@ export default function UserDetailPage() {
             </div>
           </div>
           <div className="flex gap-3">
+          <button
+              onClick={handleBack}
+              className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1 text-sm font-medium"
+            >
+              ← Back to Users
+            </button>
             <button
               onClick={handleExport}
               className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
@@ -142,7 +143,7 @@ export default function UserDetailPage() {
             </button>
             <button
               onClick={handleFreeze}
-              className="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors"
+              className="px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors"
             >
               Freeze Account
             </button>
@@ -407,7 +408,7 @@ export default function UserDetailPage() {
             <div className="space-y-2">
               <button
                 onClick={handleViewKYC}
-                className="w-full px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors text-left"
+                className="w-full px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors text-left"
               >
                 View KYC Documents
               </button>
@@ -431,13 +432,13 @@ export default function UserDetailPage() {
               </button>
               <button
                 onClick={handleFreeze}
-                className="w-full px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left"
+                className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left"
               >
                 Freeze Account
               </button>
               <button
                 onClick={handleBan}
-                className="w-full px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left"
+                className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left"
               >
                 Ban User
               </button>
