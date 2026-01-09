@@ -109,7 +109,7 @@ export default function DisputesTable({ disputes, onResolve, onViewEvidence }: D
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
                   <button
                     onClick={() => onResolve(dispute.id)}
-                    className="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-xs font-medium"
+                    className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                   >
                     Resolve Now
                   </button>

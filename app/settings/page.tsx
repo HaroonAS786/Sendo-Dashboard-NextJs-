@@ -269,7 +269,7 @@ export default function SettingsPage() {
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
           >
             Save All Changes
           </button>
@@ -330,7 +330,7 @@ export default function SettingsPage() {
         </button>
         <button
           onClick={handleSave}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
         >
           Save All Settings
         </button>

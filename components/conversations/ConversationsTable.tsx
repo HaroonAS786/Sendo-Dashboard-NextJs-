@@ -98,21 +98,21 @@ export default function ConversationsTable({ conversations, onOpenChat, onReview
                   {conversation.status === 'active' || conversation.status === 'buyer-paid' ? (
                     <button
                       onClick={() => onOpenChat(conversation.id)}
-                      className="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-xs font-medium"
+                      className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       Open Chat
                     </button>
                   ) : conversation.status === 'disputed' || conversation.status === 'flagged' ? (
                     <button
                       onClick={() => onReviewChat?.(conversation.id)}
-                      className="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-xs font-medium"
+                      className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       Review Chat
                     </button>
                   ) : (
                     <button
                       onClick={() => onViewChat?.(conversation.id)}
-                      className="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-xs font-medium"
+                      className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       View Chat
                     </button>
