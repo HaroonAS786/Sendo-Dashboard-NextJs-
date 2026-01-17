@@ -1,7 +1,12 @@
-import React from 'react'
+'use client'
+
+import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import KYCStatusBadge from './KYCStatusBadge'
 import ProgressBar from './ProgressBar'
+import ConfirmationModal from '@/components/ui/confirmation-modal'
+import { performUserAction } from '@/api/users'
+import { toast } from 'sonner'
 
 export interface User {
   id: string
@@ -13,6 +18,7 @@ export interface User {
   kycStatusLabel: string
   walletBalance: string
   lockedAmount: string
+  isLocked: boolean
   monthlyLimit: {
     current: number
     total: number
@@ -31,10 +37,16 @@ export interface User {
 
 interface UserTableProps {
   users: User[]
+  onUserAction?: () => void // Callback to refresh data after action
 }
 
-export default function UserTable({ users }: UserTableProps) {
+export default function UserTable({ users, onUserAction }: UserTableProps) {
   const router = useRouter()
+  const [modalOpen, setModalOpen] = useState(false)
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const [selectedUserName, setSelectedUserName] = useState<string>('')
+  const [actionType, setActionType] = useState<'FREEZE' | 'UNFREEZE'>('FREEZE')
+  const [isProcessing, setIsProcessing] = useState(false)
 
   const handleViewDetails = (id: string) => {
     router.push(`/users/${id}`)
@@ -44,8 +56,63 @@ export default function UserTable({ users }: UserTableProps) {
     router.push(`/users/${id}/history`)
   }
 
-  const handleFreeze = (id: string) => {
-    console.log('Freeze user:', id)
+  const handleFreezeClick = (id: string, name: string) => {
+    setSelectedUserId(id)
+    setSelectedUserName(name)
+    setActionType('FREEZE')
+    setModalOpen(true)
+  }
+
+  const handleUnfreezeClick = (id: string, name: string) => {
+    setSelectedUserId(id)
+    setSelectedUserName(name)
+    setActionType('UNFREEZE')
+    setModalOpen(true)
+  }
+
+  const handleConfirm = async () => {
+    if (!selectedUserId) return
+
+    setIsProcessing(true)
+    try {
+      const reason = actionType === 'FREEZE' 
+        ? 'Suspicious activity detected - multiple disputes reported'
+        : 'Manual unfreeze by admin'
+
+      await performUserAction(selectedUserId, actionType, reason)
+      
+      toast.success(
+        actionType === 'FREEZE' ? 'User frozen successfully' : 'User unfrozen successfully',
+        {
+          description: actionType === 'FREEZE'
+            ? `${selectedUserName}'s account has been frozen.`
+            : `${selectedUserName}'s wallet has been unfrozen.`,
+        }
+      )
+      
+      // Refresh data if callback provided
+      if (onUserAction) {
+        onUserAction()
+      }
+    } catch (error: any) {
+      toast.error(
+        actionType === 'FREEZE' ? 'Failed to freeze user' : 'Failed to unfreeze user',
+        {
+          description: error?.response?.data?.message || `An error occurred while ${actionType === 'FREEZE' ? 'freezing' : 'unfreezing'} the user.`,
+        }
+      )
+    } finally {
+      setIsProcessing(false)
+      setModalOpen(false)
+      setSelectedUserId(null)
+      setSelectedUserName('')
+    }
+  }
+
+  const handleCloseModal = () => {
+    setModalOpen(false)
+    setSelectedUserId(null)
+    setSelectedUserName('')
   }
 
   const handleReviewKYC = (id: string) => {
@@ -65,6 +132,7 @@ export default function UserTable({ users }: UserTableProps) {
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
+        <div className="max-h-[600px] overflow-y-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -159,12 +227,13 @@ export default function UserTable({ users }: UserTableProps) {
                     View Details
                   </button>
                   {user.kycStatus === 'pending' ? (
-                    <button
-                      onClick={() => handleReviewKYC(user.id)}
-                      className="text-white bg-[#F59E0B] rounded-md px-2 py-1 text-sm font-medium"
-                    >
-                      Review KYC
-                    </button>
+                    <></>
+                    // <button
+                    //   onClick={() => handleReviewKYC(user.id)}
+                    //   className="text-white bg-[#F59E0B] rounded-md px-2 py-1 text-sm font-medium"
+                    // >
+                    //   Review KYC
+                    // </button>
                   ) : (
                     <button
                       onClick={() => handleHistory(user.id)}
@@ -173,17 +242,19 @@ export default function UserTable({ users }: UserTableProps) {
                       History
                     </button>
                   )}
-                  {user.kycStatus === 'frozen' ? (
+                  {user.isLocked ? (
                     <button
-                      onClick={() => handleUnfreeze(user.id)}
-                      className="text-white bg-[#10B981] rounded-md px-2 py-1 text-sm font-medium"
+                      onClick={() => handleUnfreezeClick(user.id, user.name)}
+                      disabled={isProcessing}
+                      className="text-white bg-[#10B981] rounded-md px-2 py-1 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Unfreeze
                     </button>
                   ) : (
                     <button
-                      onClick={() => handleFreeze(user.id)}
-                      className="text-white bg-[#EF4444] rounded-md px-2 py-1 text-sm font-medium"
+                      onClick={() => handleFreezeClick(user.id, user.name)}
+                      disabled={isProcessing}
+                      className="text-white bg-[#EF4444] rounded-md px-2 py-1 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Freeze
                     </button>
@@ -194,6 +265,22 @@ export default function UserTable({ users }: UserTableProps) {
           </tbody>
         </table>
       </div>
+      </div>
+
+      <ConfirmationModal
+        isOpen={modalOpen}
+        onClose={handleCloseModal}
+        onConfirm={handleConfirm}
+        title={actionType === 'FREEZE' ? 'Freeze User Account' : 'Unfreeze Wallet'}
+        description={
+          actionType === 'FREEZE'
+            ? `Are you sure you want to freeze ${selectedUserName}'s account? This action will prevent them from accessing their account and performing transactions.`
+            : `Are you sure you want to unfreeze ${selectedUserName}'s wallet? This will restore their ability to use funds.`
+        }
+        confirmText={actionType === 'FREEZE' ? 'Freeze Account' : 'Unfreeze Wallet'}
+        cancelText="Cancel"
+        variant={actionType === 'FREEZE' ? 'destructive' : 'default'}
+      />
     </div>
   )
 }

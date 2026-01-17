@@ -70,7 +70,7 @@ export default function ActivityFeed({ activities }: ActivityFeedProps) {
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
       <h3 className="text-lg font-semibold text-gray-900 mb-4">Live Activity Feed</h3>
-      <div className="space-y-4">
+      <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
         {activities.map((activity) => (
           <div key={activity.id} className="flex gap-3">
             {getIcon(activity.type)}

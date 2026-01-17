@@ -54,7 +54,6 @@ export default function ChatSidebar({
   const handleSubmitFlag = () => {
     if (flags.length > 0) {
       onFlagConversation(flags)
-      setFlags([])
     }
   }
 

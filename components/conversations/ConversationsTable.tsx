@@ -4,6 +4,7 @@ import StatusBadge from '@/components/transactions/StatusBadge'
 
 export interface Conversation {
   id: string
+  chatId: string
   seller: { name: string; initials: string; verified: boolean }
   buyer: { name: string; initials: string; verified: boolean }
   currencyPair: string
@@ -22,10 +23,12 @@ interface ConversationsTableProps {
   onOpenChat: (id: string) => void
   onReviewChat?: (id: string) => void
   onViewChat?: (id: string) => void
-  onExport: (id: string) => void
+  onExport: (chatId: string) => void
+  exportingChatId?: string | null
 }
 
-export default function ConversationsTable({ conversations, onOpenChat, onReviewChat, onViewChat, onExport }: ConversationsTableProps) {
+export default function ConversationsTable({ conversations, onOpenChat, onReviewChat, onViewChat, onExport, exportingChatId }: ConversationsTableProps) {
+  //console.log('conversations', conversations)
   const getStatusType = (status: string): 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit' => {
     if (status === 'active') return 'active'
     if (status === 'buyer-paid') return 'buyer-paid'
@@ -97,31 +100,39 @@ export default function ConversationsTable({ conversations, onOpenChat, onReview
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
                   {conversation.status === 'active' || conversation.status === 'buyer-paid' ? (
                     <button
-                      onClick={() => onOpenChat(conversation.id)}
+                      onClick={() => onOpenChat(conversation.chatId)}
                       className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       Open Chat
                     </button>
                   ) : conversation.status === 'disputed' || conversation.status === 'flagged' ? (
                     <button
-                      onClick={() => onReviewChat?.(conversation.id)}
+                      onClick={() => onReviewChat?.(conversation.chatId)}
                       className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       Review Chat
                     </button>
                   ) : (
                     <button
-                      onClick={() => onViewChat?.(conversation.id)}
+                      onClick={() => onViewChat?.(conversation.chatId)}
                       className="px-3 py-1 bg-[#3B82F6] text-white rounded-md hover:bg-[#3B82F6] text-xs font-medium"
                     >
                       View Chat
                     </button>
                   )}
                   <button
-                    onClick={() => onExport(conversation.id)}
-                    className="px-3 py-1 bg-white text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 text-xs font-medium"
+                    onClick={() => onExport(conversation.chatId)}
+                    disabled={exportingChatId === conversation.chatId}
+                    className="px-3 py-1 bg-white text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                   >
-                    Export
+                    {exportingChatId === conversation.chatId ? (
+                      <>
+                        <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-700"></div>
+                        <span>Exporting...</span>
+                      </>
+                    ) : (
+                      'Export'
+                    )}
                   </button>
                 </td>
               </tr>

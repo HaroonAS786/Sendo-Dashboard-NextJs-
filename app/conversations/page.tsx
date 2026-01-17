@@ -1,124 +1,313 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import useSWR from 'swr'
 import ConversationStatCard from '@/components/conversations/ConversationStatCard'
 import SearchBar from '@/components/transactions/SearchBar'
 import FilterDropdown from '@/components/offers/FilterDropdown'
 import ConversationsTable, { type Conversation } from '@/components/conversations/ConversationsTable'
+import { Pagination } from '@/components/ui/pagination'
+import { conversationsFetcher, type ApiConversation } from '@/api/conversations'
+import { swrConfig } from '@/lib/swr-config'
 
-// Mock data
-const mockConversations: Conversation[] = [
-  {
-    id: 'TRD-8472',
-    seller: { name: 'John Doe', initials: 'JD', verified: true },
-    buyer: { name: 'Marie Kamga', initials: 'MK', verified: true },
-    currencyPair: 'EUR/XAF',
-    amount: '500 EUR',
-    amountXAF: '328,500 XAF',
-    messageCount: 12,
-    lastMessage: 'Payment sent',
-    lastActivity: '2 min ago',
-    status: 'active',
-    statusLabel: 'Active',
-  },
-  {
-    id: 'TRD-8471',
-    seller: { name: 'Paul Ndi', initials: 'PN', verified: false },
-    buyer: { name: 'Sophie Bernard', initials: 'SB', verified: true },
-    currencyPair: 'USD/XAF',
-    amount: '1,200 USD',
-    amountXAF: '742,800 XAF',
-    messageCount: 8,
-    lastMessage: 'Waiting for conf',
-    lastActivity: '8 min ago',
-    status: 'active',
-    statusLabel: 'Active',
-  },
-  {
-    id: 'TRD-8470',
-    seller: { name: 'Eric Ateba', initials: 'EA', verified: true },
-    buyer: { name: 'Lucas Martin', initials: 'LM', verified: true },
-    currencyPair: 'CAD/XAF',
-    amount: '800 CAD',
-    amountXAF: '460,000 XAF',
-    messageCount: 24,
-    lastMessage: 'This is fraud!',
-    lastMessageColor: 'red',
-    lastActivity: '18 min ago',
-    status: 'disputed',
-    statusLabel: 'Disputed',
-  },
-  {
-    id: 'TRD-8469',
-    seller: { name: 'Thomas Njoya', initials: 'TN', verified: true },
-    buyer: { name: 'Claire Dubois', initials: 'CD', verified: true },
-    currencyPair: 'EUR/XAF',
-    amount: '350 EUR',
-    amountXAF: '229,950 XAF',
-    messageCount: 6,
-    lastMessage: 'Perfect, thanks!',
-    lastActivity: '35 min ago',
-    status: 'completed',
-    statusLabel: 'Completed',
-  },
-  {
-    id: 'TRD-8468',
-    seller: { name: 'Alice Moukoko', initials: 'AM', verified: true },
-    buyer: { name: 'Jean Rousseau', initials: 'JR', verified: true },
-    currencyPair: 'USD/XAF',
-    amount: '600 USD',
-    amountXAF: '371,400 XAF',
-    messageCount: 18,
-    lastMessage: 'Can you send now?',
-    lastActivity: '42 min ago',
-    status: 'flagged',
-    statusLabel: 'Flagged',
-  },
-  {
-    id: 'TRD-8467',
-    seller: { name: 'John Doe', initials: 'JD', verified: true },
-    buyer: { name: 'Paul Ndi', initials: 'PN', verified: false },
-    currencyPair: 'EUR/XAF',
-    amount: '950 EUR',
-    amountXAF: '624,150 XAF',
-    messageCount: 10,
-    lastMessage: 'Confirmed!',
-    lastActivity: '1h 12min ago',
-    status: 'completed',
-    statusLabel: 'Completed',
-  },
-]
+const DATE_RANGE_OPTIONS = ['Last 24 Hours', 'Last 7 Days', 'Last 30 Days'] as const
+type DateRangeLabel = (typeof DATE_RANGE_OPTIONS)[number]
+
+const DATE_RANGE_TO_QUERY: Record<DateRangeLabel, string> = {
+  'Last 24 Hours': 'last_24_hours',
+  'Last 7 Days': 'last_7_days',
+  'Last 30 Days': 'last_30_days',
+}
 
 export default function ConversationsPage() {
   const router = useRouter()
+
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All Status')
-  const [pairFilter, setPairFilter] = useState('All Pairs')
-  const [dateFilter, setDateFilter] = useState('Last 24 Hours')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
 
-  const handleOpenChat = (id: string) => {
-    router.push(`/conversations/${id}`)
+  const [statusFilter, setStatusFilter] = useState('ALL')
+
+  const [currencyPair, setCurrencyPair] = useState('')
+  const [debouncedCurrencyPair, setDebouncedCurrencyPair] = useState('')
+
+  const [dateFilter, setDateFilter] = useState<DateRangeLabel>('Last 24 Hours')
+  const [currentPage, setCurrentPage] = useState(1)
+
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportingChatId, setExportingChatId] = useState<string | null>(null)
+
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+      setCurrentPage(1)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Debounce currency pair
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCurrencyPair(currencyPair)
+      setCurrentPage(1)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [currencyPair])
+
+  // Reset page when dropdown filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter, dateFilter])
+
+  const queryParams = useMemo(() => {
+    const params = new URLSearchParams()
+    params.set('page', currentPage.toString())
+    params.set('limit', '20')
+
+    if (statusFilter !== 'ALL') params.set('status', statusFilter)
+    if (debouncedCurrencyPair) params.set('currency_pair', debouncedCurrencyPair)
+
+    const dateRangeValue = DATE_RANGE_TO_QUERY[dateFilter]
+    if (dateRangeValue) params.set('date_range', dateRangeValue)
+
+    if (debouncedSearch) params.set('search', debouncedSearch)
+
+    return params.toString()
+  }, [currentPage, statusFilter, debouncedCurrencyPair, dateFilter, debouncedSearch])
+
+  const { data, isLoading, error, mutate } = useSWR(
+    `/admin/conversations?${queryParams}`,
+    conversationsFetcher,
+    swrConfig
+  )
+
+  const handleOpenChat = (id: string) => router.push(`/conversations/${id}`)
+  const handleReviewChat = (id: string) => router.push(`/conversations/${id}`)
+  const handleViewChat = (id: string) => router.push(`/conversations/${id}`)
+  const handleExport = async (chatId: string) => {
+    if (!chatId || chatId === '—') return
+
+    setExportingChatId(chatId)
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+
+      if (!token) {
+        console.error('No access token available')
+        alert('Authentication required. Please log in again.')
+        return
+      }
+
+      // Build the export URL
+      const exportUrl = `${API_BASE_URL}/admin/conversations/${chatId}/export`
+
+      // Fetch the Excel file
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Export failed: ${response.statusText}`)
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob()
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition')
+      let filename = `conversation_${chatId}_export.xlsx`
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '')
+        }
+      }
+
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+
+      // Clean up
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Error exporting conversation:', error)
+      alert('Failed to export conversation. Please try again.')
+    } finally {
+      setExportingChatId(null)
+    }
+  }
+  const handleExportAll = async () => {
+    setIsExporting(true)
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+
+      if (!token) {
+        console.error('No access token available')
+        alert('Authentication required. Please log in again.')
+        return
+      }
+
+      // Build the export URL with query parameters
+      const exportUrl = `${API_BASE_URL}/admin/conversations/export${queryParams ? `?${queryParams}` : ''}`
+
+      // Fetch the Excel file
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Export failed: ${response.statusText}`)
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob()
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition')
+      let filename = 'conversations_export.xlsx'
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '')
+  }
+      }
+
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+
+      // Clean up
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Error exporting conversations:', error)
+      alert('Failed to export conversations. Please try again.')
+    } finally {
+      setIsExporting(false)
+    }
   }
 
-  const handleReviewChat = (id: string) => {
-    router.push(`/conversations/${id}`)
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    await mutate()
+    setIsRefreshing(false)
   }
 
-  const handleViewChat = (id: string) => {
-    router.push(`/conversations/${id}`)
+  const handlePageChange = (page: number) => setCurrentPage(page)
+
+  const mapConversationToTableFormat = (conv: ApiConversation): Conversation => {
+    const seller = conv.participants?.[0]
+    const buyer = conv.participants?.[1]
+
+    const parseAmounts = (amountStr: string) => {
+      const parts = (amountStr || '').trim().split(/\s+/)
+      if (parts.length >= 4) {
+        return {
+          amount: `${parts[0]} ${parts[1]}`,
+          amountXAF: `${parts.slice(2).join(' ')}`,
+        }
+      }
+      if (parts.length >= 2) {
+        return { amount: `${parts[0]} ${parts[1]}`, amountXAF: '—' }
+      }
+      return { amount: amountStr || '—', amountXAF: '—' }
+    }
+
+    const cleanLastMessage = (msg: string) => {
+      if (!msg) return '—'
+      // Examples:
+      // Last: "Exchange request created ..."
+      // 4 messages\nLast: "Hello..."
+      const lastIdx = msg.lastIndexOf('Last:')
+      const slice = lastIdx >= 0 ? msg.slice(lastIdx + 5) : msg
+      return slice.replace(/^[\s"\n]+/, '').replace(/[\s"\n]+$/, '').replace(/^"|"$/g, '')
+    }
+
+    const normalizeStatus = (s: string): Conversation['status'] => {
+      const lower = (s || '').toLowerCase()
+      if (lower.includes('disputed')) return 'disputed'
+      if (lower.includes('completed')) return 'completed'
+      if (lower.includes('flag')) return 'flagged'
+      if (lower.includes('buyer paid') || lower.includes('paid')) return 'buyer-paid'
+      if (lower.includes('active')) return 'active'
+      return 'pending-deposit'
+    }
+
+    const { amount, amountXAF } = parseAmounts(conv.amount)
+    const status = normalizeStatus(conv.status)
+
+    return {
+      id: (conv.trade_id || '').replace('#', '') || conv.chat_id || '—',
+      chatId: conv.chat_id || '—',
+      seller: {
+        name: seller?.name || '—',
+        initials: seller?.initials || '—',
+        verified: false,
+      },
+      buyer: {
+        name: buyer?.name || '—',
+        initials: buyer?.initials || '—',
+        verified: false,
+      },
+      currencyPair: conv.currency_pair || '—',
+      amount,
+      amountXAF,
+      messageCount: conv.messages ?? 0,
+      lastMessage: cleanLastMessage(conv.last_message),
+      lastMessageColor: conv.status_color === 'red' ? 'red' : 'default',
+      lastActivity: conv.last_activity || '—',
+      status,
+      statusLabel: conv.status || '—',
+    }
   }
 
-  const handleExport = (id: string) => {
-    console.log('Export chat:', id)
-  }
-
-  const handleExportAll = () => {
-    console.log('Export all logs')
-  }
-
-  const handleRefresh = () => {
-    console.log('Refresh conversations')
+  if (error) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-600 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load conversations</h2>
+          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : 'An error occurred'}</p>
+          <button
+            onClick={handleRefresh}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -129,15 +318,31 @@ export default function ConversationsPage() {
         <div className="flex gap-3">
           <button
             onClick={handleExportAll}
-            className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors"
+            disabled={isExporting}
+            className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Export Logs
+            {isExporting ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-700"></div>
+                <span>Exporting...</span>
+              </>
+            ) : (
+              'Export Logs'
+            )}
           </button>
           <button
             onClick={handleRefresh}
-            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors"
+            disabled={isRefreshing}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Refresh
+            {isRefreshing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                <span>Refreshing...</span>
+              </>
+            ) : (
+              'Refresh'
+            )}
           </button>
         </div>
       </div>
@@ -146,66 +351,102 @@ export default function ConversationsPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <ConversationStatCard
           title="Active Conversations"
-          value="24"
-          subtitle="In trade rooms now"
+          value={(data?.stats.active_conversations ?? 0).toString()}
+          subtitle={data?.stats.active_conversations_subtitle ?? '—'}
           valueColor="green"
         />
         <ConversationStatCard
           title="Flagged Chats"
-          value="3"
-          subtitle="Suspicious activity"
+          value={(data?.stats.flagged_chats ?? 0).toString()}
+          subtitle={data?.stats.flagged_chats_subtitle ?? '—'}
         />
         <ConversationStatCard
           title="Avg Messages Per Trade"
-          value="8.4"
-          subtitle="Across all trades"
+          value={(data?.stats.avg_messages_per_trade ?? 0).toString()}
+          subtitle={data?.stats.avg_messages_subtitle ?? '—'}
           valueColor="green"
         />
         <ConversationStatCard
           title="Total Messages Today"
-          value="2,847"
+          value={(data?.stats.total_messages_today ?? 0).toString()}
           subtitle="Messages sent today"
-          change={{ text: '+142 vs yesterday', type: 'positive' }}
+          change={{
+            text: data?.stats.messages_change_percent ?? '—',
+            type: (data?.stats.messages_change_percent || '').includes('-') ? 'negative' : 'positive',
+          }}
         />
       </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
         <div className="flex flex-col md:flex-row gap-3 items-center">
-          <SearchBar
-            placeholder="Search conversations..."
-            value={searchQuery}
-            onChange={setSearchQuery}
-          />
+          <SearchBar placeholder="Search conversations..." value={searchQuery} onChange={setSearchQuery} />
+
           <FilterDropdown
             label="STATUS"
-            options={['All Status', 'Active', 'Disputed', 'Completed', 'Flagged']}
+            options={['ALL', 'ACTIVE', 'COMPLETED', 'DISPUTED', 'FLAGGED']}
             value={statusFilter}
             onChange={setStatusFilter}
           />
-          <FilterDropdown
-            label="CURRENCY PAIR"
-            options={['All Pairs', 'EUR/XAF', 'USD/XAF', 'CAD/XAF']}
-            value={pairFilter}
-            onChange={setPairFilter}
-          />
+
+          <div className="relative">
+            <label className="block text-xs font-medium text-gray-700 mb-1">CURRENCY PAIR</label>
+            <input
+              type="text"
+              value={currencyPair}
+              onChange={(e) => setCurrencyPair(e.target.value)}
+              placeholder="e.g., EUR/XAF"
+              className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
           <FilterDropdown
             label="DATE RANGE"
-            options={['Last 24 Hours', 'Last 7 Days', 'Last 30 Days', 'All Time']}
+            options={[...DATE_RANGE_OPTIONS]}
             value={dateFilter}
-            onChange={setDateFilter}
+            onChange={(v) => setDateFilter(v as DateRangeLabel)}
           />
         </div>
       </div>
 
       {/* Conversations Table */}
+      {isLoading ? (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B82F6] mx-auto mb-4" />
+            <p className="text-gray-600">Loading conversations...</p>
+          </div>
+        </div>
+      ) : data && data.conversations.length > 0 ? (
+        <>
       <ConversationsTable
-        conversations={mockConversations}
+            conversations={data.conversations.map(mapConversationToTableFormat)}
         onOpenChat={handleOpenChat}
         onReviewChat={handleReviewChat}
         onViewChat={handleViewChat}
         onExport={handleExport}
+        exportingChatId={exportingChatId}
       />
+          {data.total_pages > 1 && (
+            <div className="mt-4">
+              <Pagination
+                currentPage={data.page}
+                totalPages={data.total_pages}
+                hasPrevious={data.page > 1}
+                hasNext={data.page < data.total_pages}
+                onPageChange={handlePageChange}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+          <div className="text-center text-gray-500">
+            <p>No conversations found</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
+

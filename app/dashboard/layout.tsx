@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import Sidebar from "@/components/Sidebar";
+import { requireAdmin } from "@/lib/auth";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: Readonly<{
   children: ReactNode;
 }>) {
+  // Check authentication and admin role on server-side
+  await requireAdmin();
+
   return (
     <div className="flex h-screen bg-gray-100">
       <Sidebar />

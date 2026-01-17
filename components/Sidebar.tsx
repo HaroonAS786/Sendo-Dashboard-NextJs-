@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import React from 'react'
 import { removeAuthToken } from '@/utils/auth'
+import { useAuth } from '@/src/contexts/AuthContext'
 
 interface MenuItem {
   name: string
@@ -99,11 +100,10 @@ const menuItems: MenuItem[] = [
 export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
+  const { logout } = useAuth()
 
   const handleLogout = () => {
-    removeAuthToken()
-    router.push('/login')
-    router.refresh()
+    logout()
   }
 
   return (

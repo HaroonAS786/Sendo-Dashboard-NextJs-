@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 // Define public routes that don't require authentication
-const publicRoutes = ['/login', '/']
+const publicRoutes = ['/login', '/otp', '/']
 
 // Define protected routes that require authentication
 const protectedRoutes = [
@@ -26,8 +26,8 @@ export function middleware(request: NextRequest) {
   // Check if the route is protected
   const isProtectedRoute = protectedRoutes.some((route) => pathname.startsWith(route))
 
-  // Get the auth token from cookies
-  const authToken = request.cookies.get('auth-token')?.value
+  // Get the auth token from cookies (using access_token from http-only cookie)
+  const authToken = request.cookies.get('access_token')?.value
 
   // If accessing a protected route without auth token, redirect to login
   if (isProtectedRoute && !authToken) {
@@ -36,8 +36,8 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  // If accessing login page while already authenticated, redirect to dashboard
-  if (pathname === '/login' && authToken) {
+  // If accessing login or OTP page while already authenticated, redirect to dashboard
+  if ((pathname === '/login' || pathname === '/otp') && authToken) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 

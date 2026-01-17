@@ -1,105 +1,112 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
+import useSWR from 'swr'
 import FinancialSummaryCard from '@/components/financials/FinancialSummaryCard'
 import TodayMetricCard from '@/components/financials/TodayMetricCard'
 import DepositsTable, { type Deposit } from '@/components/financials/DepositsTable'
 import WithdrawalsTable, { type Withdrawal } from '@/components/financials/WithdrawalsTable'
-
-// Mock data
-const mockDeposits: Deposit[] = [
-  {
-    id: 'DEP-3842',
-    user: { name: 'Marie Kamga', initials: 'MK', verified: true },
-    amount: '1,500,000 XAF',
-    fee: '-22,500 XAF',
-    credited: '1,477,500 XAF',
-    method: 'Orange Money',
-    status: 'completed',
-    statusLabel: 'Completed',
-    time: '2 min ago',
-  },
-  {
-    id: 'DEP-3841',
-    user: { name: 'John Doe', initials: 'JD', verified: true },
-    amount: '850,000 XAF',
-    fee: '-12,750 XAF',
-    credited: '837,250 XAF',
-    method: 'MTN MoMo',
-    status: 'completed',
-    statusLabel: 'Completed',
-    time: '8 min ago',
-  },
-  {
-    id: 'DEP-3840',
-    user: { name: 'Sophie Bernard', initials: 'SB', verified: true },
-    amount: '2,200,000 XAF',
-    fee: '-33,000 XAF',
-    credited: '2,167,000 XAF',
-    method: 'Orange Money',
-    status: 'completed',
-    statusLabel: 'Completed',
-    time: '15 min ago',
-  },
-  {
-    id: 'DEP-3839',
-    user: { name: 'Thomas Njoya', initials: 'TN', verified: true },
-    amount: '600,000 XAF',
-    fee: '-9,000 XAF',
-    credited: '591,000 XAF',
-    method: 'MTN MoMo',
-    status: 'pending',
-    statusLabel: 'Pending',
-    time: '22 min ago',
-  },
-]
-
-const mockWithdrawals: Withdrawal[] = [
-  {
-    id: 'WTH-2947',
-    user: { name: 'Paul Ndi', initials: 'PN', verified: false },
-    amount: '-950,000 XAF',
-    method: 'Orange Money',
-    status: 'completed',
-    statusLabel: 'Completed',
-    time: '5 min ago',
-  },
-  {
-    id: 'WTH-2946',
-    user: { name: 'Claire Dubois', initials: 'CD', verified: true },
-    amount: '-1,250,000 XAF',
-    method: 'MTN MoMo',
-    status: 'completed',
-    statusLabel: 'Completed',
-    time: '12 min ago',
-  },
-  {
-    id: 'WTH-2945',
-    user: { name: 'Alice Moukoko', initials: 'AM', verified: true },
-    amount: '-400,000 XAF',
-    method: 'Orange Money',
-    status: 'processing',
-    statusLabel: 'Processing',
-    time: '18 min ago',
-  },
-  {
-    id: 'WTH-2944',
-    user: { name: 'Eric Ateba', initials: 'EA', verified: true },
-    amount: '-750,000 XAF',
-    method: 'MTN MoMo',
-    status: 'failed',
-    statusLabel: 'Failed',
-    time: '25 min ago',
-  },
-]
+import { financialOverviewFetcher, type RecentDeposit, type RecentWithdrawal } from '@/api/financials'
+import { swrConfig } from '@/lib/swr-config'
 
 export default function FinancialsPage() {
+  // Fetch financial overview data using SWR
+  const { data, isLoading, error, mutate } = useSWR(
+    '/admin/analytics/financial-overview',
+    financialOverviewFetcher,
+    swrConfig
+  )
+
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  // Helper functions
+  const formatAmount = (amount: number): string => {
+    if (amount >= 1000000) {
+      return `${(amount / 1000000).toFixed(1)}M XAF`
+    }
+    if (amount >= 1000) {
+      return `${(amount / 1000).toFixed(1)}K XAF`
+    }
+    return `${amount.toLocaleString()} XAF`
+  }
+
+  const formatAmountWithSign = (amount: number): string => {
+    const formatted = formatAmount(Math.abs(amount))
+    return amount < 0 ? `-${formatted}` : formatted
+  }
+
+  const getInitials = (name: string) => {
+    if (!name) return '—'
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const getDepositStatus = (status: string): 'completed' | 'pending' | 'failed' => {
+    const lower = status.toLowerCase()
+    if (lower === 'completed') return 'completed'
+    if (lower === 'pending' || lower === 'processing') return 'pending'
+    return 'failed'
+  }
+
+  const getWithdrawalStatus = (status: string): 'completed' | 'processing' | 'failed' => {
+    const lower = status.toLowerCase()
+    if (lower === 'completed') return 'completed'
+    if (lower === 'processing') return 'processing'
+    return 'failed'
+  }
+
+  const parseChangeType = (changeText: string): 'positive' | 'negative' => {
+    return changeText.startsWith('+') ? 'positive' : 'negative'
+  }
+
+  // Map API deposits to component format
+  const mapDeposits = (deposits: RecentDeposit[]): Deposit[] => {
+    return deposits.map((deposit) => ({
+      id: deposit.transaction_id.replace('#', ''),
+      user: {
+        name: deposit.user || '—',
+        initials: getInitials(deposit.user),
+        verified: false, // Not provided in API
+      },
+      amount: formatAmount(deposit.amount),
+      fee: formatAmountWithSign(deposit.fee),
+      credited: formatAmount(deposit.credited),
+      method: deposit.method || '—',
+      status: getDepositStatus(deposit.status),
+      statusLabel: deposit.status,
+      time: deposit.time || '—',
+    }))
+  }
+
+  // Map API withdrawals to component format
+  const mapWithdrawals = (withdrawals: RecentWithdrawal[]): Withdrawal[] => {
+    return withdrawals.map((withdrawal) => ({
+      id: withdrawal.transaction_id.replace('#', ''),
+      user: {
+        name: withdrawal.user || '—',
+        initials: getInitials(withdrawal.user),
+        verified: false, // Not provided in API
+      },
+      amount: formatAmountWithSign(withdrawal.amount),
+      method: withdrawal.method || '—',
+      status: getWithdrawalStatus(withdrawal.status),
+      statusLabel: withdrawal.status,
+      time: withdrawal.time || '—',
+    }))
+  }
+
   const handleExport = () => {
     console.log('Export financial report')
   }
 
-  const handleRefresh = () => {
-    console.log('Refresh financial data')
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    await mutate()
+    setIsRefreshing(false)
   }
 
   const handleViewAllDeposits = () => {
@@ -108,6 +115,28 @@ export default function FinancialsPage() {
 
   const handleViewAllWithdrawals = () => {
     console.log('View all withdrawals')
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-600 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load financial data</h2>
+          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : 'An error occurred'}</p>
+          <button
+            onClick={handleRefresh}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -124,29 +153,44 @@ export default function FinancialsPage() {
           </button>
           <button
             onClick={handleRefresh}
-            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors"
+            disabled={isRefreshing}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Refresh
+            {isRefreshing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <span>Refreshing...</span>
+              </>
+            ) : (
+              'Refresh'
+            )}
           </button>
         </div>
       </div>
 
+      {isLoading ? (
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B82F6] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading financial data...</p>
+        </div>
+      ) : data ? (
+        <>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <FinancialSummaryCard
           title="TOTAL PLATFORM BALANCE"
-          value="124.8M XAF"
+              value={formatAmount(data.stats.total_platform_balance)}
           subtitle="All user wallets combined"
           variant="primary"
         />
         <FinancialSummaryCard
           title="LOCKED IN ESCROW"
-          value="12.4M XAF"
-          subtitle="Across 24 active trades"
+              value={formatAmount(data.stats.locked_in_escrow)}
+              subtitle="—"
         />
         <FinancialSummaryCard
           title="AVAILABLE FUNDS"
-          value="112.4M XAF"
+              value={formatAmount(data.stats.available_funds)}
           subtitle="Free to trade or withdraw"
         />
       </div>
@@ -155,32 +199,40 @@ export default function FinancialsPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <TodayMetricCard
           title="Today's Deposits"
-          value="18.2M XAF"
-          change={{ text: '+24.5% vs yesterday', type: 'positive' }}
+              value={formatAmount(data.stats.today_deposits)}
+              change={{ text: data.stats.deposits_change, type: parseChangeType(data.stats.deposits_change) }}
         />
         <TodayMetricCard
           title="Today's Withdrawals"
-          value="14.6M XAF"
-          change={{ text: '+18.2% vs yesterday', type: 'positive' }}
+              value={formatAmount(data.stats.today_withdrawals)}
+              change={{ text: data.stats.withdrawals_change, type: parseChangeType(data.stats.withdrawals_change) }}
         />
         <TodayMetricCard
           title="Deposit Fees (1.5%)"
-          value="273K XAF"
-          subtitle="Today's revenue"
+              value={formatAmount(data.stats.deposit_fees)}
+              subtitle={data.stats.fees_change || '—'}
         />
         <TodayMetricCard
           title="Net Flow"
-          value="+3.6M XAF"
-          subtitle="Deposits - Withdrawals"
-          valueColor="green"
+              value={formatAmountWithSign(data.stats.net_flow)}
+              subtitle={data.stats.net_flow_label || '—'}
+              valueColor={data.stats.net_flow >= 0 ? 'green' : 'default'}
         />
       </div>
 
       {/* Tables */}
       <div className="space-y-6">
-        <DepositsTable deposits={mockDeposits} onViewAll={handleViewAllDeposits} />
-        <WithdrawalsTable withdrawals={mockWithdrawals} onViewAll={handleViewAllWithdrawals} />
+            <DepositsTable 
+              deposits={data.recent_deposits ? mapDeposits(data.recent_deposits) : []} 
+              onViewAll={handleViewAllDeposits} 
+            />
+            <WithdrawalsTable 
+              withdrawals={data.recent_withdrawals ? mapWithdrawals(data.recent_withdrawals) : []} 
+              onViewAll={handleViewAllWithdrawals} 
+            />
       </div>
+        </>
+      ) : null}
     </div>
   )
 }

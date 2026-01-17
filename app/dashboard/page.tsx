@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
+import useSWR from 'swr'
 import AlertCard from '@/components/dashboard/AlertCard'
 import ActionQueueCard from '@/components/dashboard/ActionQueueCard'
 import MetricCard from '@/components/dashboard/MetricCard'
@@ -9,13 +10,23 @@ import DualMetricCard from '@/components/dashboard/DualMetricCard'
 import ActivityFeed from '@/components/dashboard/ActivityFeed'
 import SystemHealth from '@/components/dashboard/SystemHealth'
 import QuickActionCard from '@/components/dashboard/QuickActionCard'
+import { dashboardFetcher } from '@/api/dashboard'
+import { swrConfig } from '@/lib/swr-config'
 
 export default function DashboardPage() {
   const router = useRouter()
 
+  // Fetch dashboard data using SWR
+  const { data, isLoading, error, mutate } = useSWR(
+    '/admin/dashboard',
+    dashboardFetcher,
+    swrConfig
+  )
+
+  // console.log("is loading", data);
+
   const handleRefresh = () => {
-    console.log('Refresh dashboard')
-    // In real app, refetch data
+    mutate()
   }
 
   const handleResolveDisputes = () => {
@@ -31,63 +42,111 @@ export default function DashboardPage() {
   }
 
   const handleViewAllDashboard = () => {
-    // Navigate to full dashboard view
-    console.log('View all dashboard')
+    router.push('/dashboard')
   }
 
-  const activities = [
-    {
-      id: '1',
-      type: 'dispute' as const,
-      title: 'Dispute opened',
-      description: 'Trade #8470 (CAD/XAF) - Eric Ateba vs Lucas Martin',
-      time: '2 minutes ago',
-    },
-    {
-      id: '2',
-      type: 'trade-started' as const,
-      title: 'Trade started',
-      description: '#8472 | 500 EUR -> 328,500 XAF | John Doe -> Marie Kamga',
-      time: '5 minutes ago',
-    },
-    {
-      id: '3',
-      type: 'withdrawal' as const,
-      title: 'Withdrawal completed',
-      description: '250,000 XAF to Jean Martin via MTN MoMo',
-      time: '8 minutes ago',
-    },
-    {
-      id: '4',
-      type: 'user-frozen' as const,
-      title: 'User frozen',
-      description: 'Marie Kamga (3 disputes in 7 days)',
-      time: '12 minutes ago',
-    },
-    {
-      id: '5',
-      type: 'offer-flagged' as const,
-      title: 'Offer flagged',
-      description: '#329 (EUR/XAF) rate deviation +12.4% above market',
-      time: '15 minutes ago',
-    },
-    {
-      id: '6',
-      type: 'trade-completed' as const,
-      title: 'Trade completed',
-      description: '#8469 | 350 EUR → 229,950 XAF | Thomas Nieve → Claire Dubois',
-      time: '17 minutes ago',
-    },
-  ]
+  // Map API activity types to component types
+  const mapActivityType = (type: string): 'dispute' | 'trade-started' | 'withdrawal' | 'user-frozen' | 'offer-flagged' | 'trade-completed' => {
+    const typeMap: Record<string, 'dispute' | 'trade-started' | 'withdrawal' | 'user-frozen' | 'offer-flagged' | 'trade-completed'> = {
+      'dispute_opened': 'dispute',
+      'trade_started': 'trade-started',
+      'withdrawal_completed': 'withdrawal',
+      'user_frozen': 'user-frozen',
+      'offer_flagged': 'offer-flagged',
+      'trade_completed': 'trade-completed',
+    }
+    return typeMap[type] || 'trade-started'
+  }
 
-  const systemStatuses = [
-    { name: 'Escrow Balance', status: 'operational' as const, value: '12.4M XAF' },
-    { name: 'Orange Money API', status: 'operational' as const, value: 'Connected' },
-    { name: 'MTN MoMo API', status: 'operational' as const, value: 'Connected' },
-    { name: 'Sumsub KYC API', status: 'operational' as const, value: 'Operational' },
-    { name: 'Platform Uptime', status: 'operational' as const, value: '99.8%' },
-    { name: 'Active Trades', status: 'operational' as const, value: '24 trades' },
-  ]
+  // Map system health status colors to component status
+  const mapSystemStatus = (statusColor: string): 'operational' | 'warning' | 'error' => {
+    if (statusColor === 'success') return 'operational'
+    if (statusColor === 'warning') return 'warning'
+    if (statusColor === 'danger' || statusColor === 'error') return 'error'
+    return 'operational'
+  }
+
+  // Format number with units
+  const formatAmount = (amount: number): string => {
+    if (amount >= 1000000) {
+      return `${(amount / 1000000).toFixed(1)}M`
+    }
+    if (amount >= 1000) {
+      return `${(amount / 1000).toFixed(1)}K`
+    }
+    return amount.toString()
+  }
+
+  // Format percentage change
+  const parseChange = (change: string): { value: string; type: 'positive' | 'negative' } => {
+    const num = parseFloat(change.replace('%', ''))
+    return {
+      value: change,
+      type: num >= 0 ? 'positive' : 'negative',
+    }
+  }
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B82F6] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-600 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load dashboard</h2>
+          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : 'An error occurred'}</p>
+          <button
+            onClick={handleRefresh}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors hover:bg-blue-700"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // No data state
+  if (!data) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600">No data available</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Map activities for ActivityFeed component
+  const activities = data.live_activity.map((activity, index) => ({
+    id: `activity-${index}`,
+    type: mapActivityType(activity.type),
+    title: activity.title,
+    description: activity.description,
+    time: activity.timestamp,
+  }))
+
+  // Map system health for SystemHealth component
+  const systemStatuses = data.system_health.map((health) => ({
+    name: health.service,
+    status: mapSystemStatus(health.status_color),
+    value: health.value || health.status,
+  }))
 
   return (
     <div className="p-8 bg-gray-50 min-h-screen">
@@ -97,35 +156,34 @@ export default function DashboardPage() {
         <button
           onClick={handleRefresh}
           className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
+          disabled={isLoading}
         >
-          Refresh
+          {isLoading ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 
       {/* Alerts Section */}
-      <div className="space-y-3 mb-6">
-        <AlertCard
-          type="urgent"
-          title="2 Disputes Approaching Auto-Refund"
-          description="Trade #8470 (8h remaining) and Trade #8465 (4h remaining) require immediate resolution, or escrow will auto-refund to the seller."
-          buttonText="Resolve Now"
-          onButtonClick={handleResolveDisputes}
-        />
-        <AlertCard
-          type="warning"
-          title="3 Users Flagged for Review"
-          description="Marie Kamga (3 disputes), Thomas Njoya (suspicious pattern), and Alice Moukoko (4 cancellations in 24h)."
-          buttonText="Review Users"
-          onButtonClick={handleReviewUsers}
-        />
-        <AlertCard
-          type="warning"
-          title="2 Offers Flagged - Rate Deviation"
-          description="Offer #329 (EUR/XAF +12.4%) and Offer #341 (USD/XAF -11.2%) have suspicious rates far from the market."
-          buttonText="Check Offers"
-          onButtonClick={handleCheckOffers}
-        />
-      </div>
+      {data.alerts && data.alerts.length > 0 && (
+        <div className="space-y-3 mb-6">
+          {data.alerts.map((alert, index) => (
+            <AlertCard
+              key={index}
+              type={alert.severity.toLowerCase() as 'urgent' | 'warning' | 'info'}
+              title={alert.title}
+              description={alert.description}
+              buttonText={alert.action_label}
+              onButtonClick={() => {
+                if (alert.action_url) {
+                  const result = alert.action_url.replace('/admin', '');
+                  if (result) {
+                    router.push(result)
+                  }
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Action Queues */}
       <div className="mb-6">
@@ -133,26 +191,26 @@ export default function DashboardPage() {
         <div className="grid grid-cols-4 gap-4">
           <ActionQueueCard
             title="Open Disputes"
-            count={3}
-            countColor="red"
+            count={data.action_queues.open_disputes}
+            countColor={data.action_queues.open_disputes > 0 ? 'red' : 'green'}
             onClick={handleResolveDisputes}
           />
           <ActionQueueCard
             title="Flagged Users"
-            count={5}
-            countColor="red"
+            count={data.action_queues.flagged_users}
+            countColor={data.action_queues.flagged_users > 0 ? 'red' : 'green'}
             onClick={handleReviewUsers}
           />
           <ActionQueueCard
             title="Offers"
-            count={2}
-            countColor="red"
+            count={data.action_queues.flagged_offers}
+            countColor={data.action_queues.flagged_offers > 0 ? 'red' : 'green'}
             onClick={handleCheckOffers}
           />
           <ActionQueueCard
             title="Escrow Discrepancies"
-            count={0}
-            countColor="green"
+            count={data.action_queues.escrow_discrepancies}
+            countColor={data.action_queues.escrow_discrepancies > 0 ? 'red' : 'green'}
             onClick={() => console.log('View escrow discrepancies')}
           />
         </div>
@@ -168,30 +226,30 @@ export default function DashboardPage() {
             <div className="md:col-span-2">
               <MetricCard
                 label="Deposits"
-                value="18.2M"
-                change={{ value: '15%', type: 'positive' }}
+                value={`${formatAmount(data.today_operations.deposits_amount)} XAF`}
+                change={parseChange(data.today_operations.deposits_change)}
                 secondaryLabel="Count"
-                secondaryValue="23 transactions"
+                secondaryValue={`${data.today_operations.deposits_count} transactions`}
               />
             </div>
             <div className="md:col-span-2">
               <MetricCard
                 label="Withdrawals"
-                value="14.6M"
-                change={{ value: '8%', type: 'positive' }}
+                value={`${formatAmount(data.today_operations.withdrawals_amount)} XAF`}
+                change={parseChange(data.today_operations.withdrawals_change)}
                 secondaryLabel="Count"
-                secondaryValue="15 transactions"
+                secondaryValue={`${data.today_operations.withdrawals_count} transactions`}
               />
             </div>
             <div className="md:col-span-2">
               <DualMetricCard
                 metric1={{
                   label: 'Net Flow',
-                  value: '+3.6M',
+                  value: `${data.today_operations.net_flow >= 0 ? '+' : ''}${formatAmount(data.today_operations.net_flow)} XAF`,
                 }}
                 metric2={{
                   label: 'Revenue',
-                  value: '273K XAF',
+                  value: `${formatAmount(data.today_operations.revenue)} XAF`,
                 }}
               />
             </div>
@@ -200,11 +258,11 @@ export default function DashboardPage() {
               <DualMetricCard
                 metric1={{
                   label: 'Trades Completed',
-                  value: '47',
+                  value: data.today_operations.trades_completed.toString(),
                 }}
                 metric2={{
                   label: 'Success Rate',
-                  value: '96.8%',
+                  value: `${data.today_operations.success_rate.toFixed(1)}%`,
                 }}
               />
             </div>
@@ -212,11 +270,11 @@ export default function DashboardPage() {
               <DualMetricCard
                 metric1={{
                   label: 'New Users',
-                  value: '23',
+                  value: data.today_operations.new_users.toString(),
                 }}
                 metric2={{
                   label: 'Active Trades',
-                  value: '24',
+                  value: data.today_operations.active_trades.toString(),
                 }}
               />
             </div>
@@ -237,50 +295,60 @@ export default function DashboardPage() {
         <div>
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
           <div className="grid grid-cols-4 gap-3">
-            <QuickActionCard
-              title="Resolve Disputes"
-              subtitle="3 open"
-              iconColor="blue"
-              icon={
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
+            {data.quick_actions.map((action, index) => {
+              const getIcon = () => {
+                switch (action.icon) {
+                  case 'shield':
+                    return (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
+                    )
+                  case 'users':
+                    return (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
+                      </svg>
+                    )
+                  case 'alert-circle':
+                    return (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z" clipRule="evenodd" />
+                      </svg>
+                    )
+                  case 'eye':
+                    return (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                    )
+                  default:
+                    return (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                    )
+                }
               }
-              onClick={handleResolveDisputes}
-            />
-            <QuickActionCard
-              title="Review Users"
-              subtitle="5 flagged"
-              iconColor="blue"
-              icon={
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                </svg>
+
+              const handleClick = () => {
+                const result = action.url.replace('/admin', '');
+                if (action.url) {
+                  router.push(result)
+                }
               }
-              onClick={handleReviewUsers}
-            />
-            <QuickActionCard
-              title="Check Offers"
-              subtitle="2 flagged"
-              iconColor="blue"
-              icon={
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z" clipRule="evenodd" />
-                </svg>
-              }
-              onClick={handleCheckOffers}
-            />
-            <QuickActionCard
-              title="View All"
-              subtitle="Dashboard"
-              iconColor="blue"
-              icon={
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-              }
-              onClick={handleViewAllDashboard}
-            />
+
+              return (
+                <QuickActionCard
+                  key={index}
+                  title={action.label}
+                  subtitle={action.subtitle}
+                  iconColor="blue"
+                  icon={getIcon()}
+                  onClick={handleClick}
+                />
+              )
+            })}
           </div>
         </div>
       </div>
