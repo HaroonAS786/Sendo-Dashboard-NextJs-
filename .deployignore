@@ -1,0 +1,25 @@
+# Files/folders NOT to upload to Hostinger
+# (These stay on your local machine only)
+
+node_modules/
+.next/
+.git/
+.gitignore
+src/
+*.md
+*.ts
+*.tsx
+package.json
+package-lock.json
+tsconfig.json
+next.config.ts
+tailwind.config.ts
+postcss.config.mjs
+.eslintrc.json
+README.md
+DEPLOYMENT_GUIDE.md
+QUICK_DEPLOY.md
+.deployignore
+
+# Only upload the 'out' folder contents to public_html
+

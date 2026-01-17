@@ -1,4 +1,3 @@
-import React from 'react'
 import UserAvatar from '@/components/transactions/UserAvatar'
 import StatusBadge from '@/components/transactions/StatusBadge'
 
