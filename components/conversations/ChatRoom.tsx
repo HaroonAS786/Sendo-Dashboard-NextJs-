@@ -1,5 +1,4 @@
 import React from 'react'
-import UserAvatar from '@/components/transactions/UserAvatar'
 
 export interface ChatMessage {
   sender: string
@@ -47,7 +46,7 @@ export default function ChatRoom({ tradeId, currencyPair, amount, amountXAF, sel
       </div>
 
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto space-y-4 mb-4 pb-4 border-b border-gray-200">
+      <div className="h-[700px] overflow-y-auto space-y-4 mb-4 pb-4 border-b border-gray-200">
         {/* Trade Started Banner */}
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
           Trade started at {tradeStartedAt} • 45-minute timer activated
@@ -55,18 +54,18 @@ export default function ChatRoom({ tradeId, currencyPair, amount, amountXAF, sel
 
         {messages.map((msg, index) => {
           if (msg.isSystem) {
-            let bannerText = ''
-            if (msg.systemType === 'trade-started') {
-              bannerText = `${msg.sender} marked trade as started`
-            } else if (msg.systemType === 'payment-sent') {
-              bannerText = `${msg.sender} marked payment as sent`
-            } else if (msg.systemType === 'trade-marked') {
-              bannerText = `${msg.sender} marked trade as started`
-            }
+            // let bannerText = ''
+            // if (msg.systemType === 'trade-started') {
+            //   bannerText = `${msg.sender} marked trade as started`
+            // } else if (msg.systemType === 'payment-sent') {
+            //   bannerText = `${msg.sender} marked payment as sent`
+            // } else if (msg.systemType === 'trade-marked') {
+            //   bannerText = `${msg.sender} marked trade as started`
+            // }
 
             return (
               <div key={index} className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
-                {bannerText}
+                {msg.message}
               </div>
             )
           }

@@ -1,108 +1,274 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
+import useSWR from 'swr'
 import DisputeInfoCard from '@/components/disputes/DisputeInfoCard'
 import EvidenceCard from '@/components/disputes/EvidenceCard'
 import ChatHistoryCard from '@/components/disputes/ChatHistoryCard'
 import ResolutionPanel from '@/components/disputes/ResolutionPanel'
-
-// Mock data
-const mockDisputeData = {
-  id: 'DSP-2840',
-  priority: 'critical' as const,
-  priorityLabel: 'CRITICAL',
-  tradeId: 'TRD-8470',
-  timeOpen: '38h 24min',
-  autoRefundTime: '09:36',
-  issueType: 'Payment Not Received',
-  reportedBy: { name: 'Lucas Martin', role: 'Buyer' },
-  against: { name: 'Eric Ateba', role: 'Seller' },
-  tradeAmount: '800 CAD ↔ 460,000 XAF',
-  paymentMethod: 'Interac e-Transfer',
-  escrowStatus: 'Frozen (460,000 XAF)',
-  opened: 'Nov 26, 2025 at 2:18 PM',
-  escrowAmount: '460,000 XAF',
-  buyerName: 'Lucas Martin',
-  sellerName: 'Eric Ateba',
-  evidence: {
-    buyerClaim: {
-      name: 'Lucas Martin',
-      initials: 'LM',
-      text: `I sent 800 CAD via Interac e-Transfer on Nov 26 at 1:45 PM. Transaction ID: INT-9472836. The seller confirmed he would send the XAF immediately, but it's been over 36 hours and I still haven't received anything. I've provided proof of payment below. This is clearly fraud.`,
-      imageLabel: 'Screenshot: Interac Transfer Confirmation',
-    },
-    sellerResponse: {
-      name: 'Eric Ateba',
-      initials: 'EA',
-      text: `I never received any CAD payment. The buyer is lying. I checked my Interac account multiple times and there is no transfer. I suspect the screenshot is fake. I want this trade cancelled immediately.`,
-      imageLabel: 'Screenshot: Interac Account History (No Payment)',
-    },
-    additionalContext: `Buyer uploaded bank statement showing 800 CAD debit on Nov 26 at 1:45 PM. Seller provided Interac account screenshot showing no incoming transfers for the past 7 days. Email addresses on both screenshots appear to match those registered on the platform.`,
-  },
-  chatMessages: [
-    {
-      sender: 'Eric Ateba',
-      role: 'Seller',
-      time: '1:30 PM',
-      message: 'Ready to send XAF as soon as I receive your CAD.',
-    },
-    {
-      sender: 'Lucas Martin',
-      role: 'Buyer',
-      time: '1:35 PM',
-      message: 'Great! What\'s your Interac email?',
-    },
-    {
-      sender: 'Eric Ateba',
-      role: 'Seller',
-      time: '1:36 PM',
-      message: 'eric.ateba2024@gmail.com',
-    },
-    {
-      sender: 'Lucas Martin',
-      role: 'Buyer',
-      time: '1:45 PM',
-      message: 'Sent! 800 CAD via Interac. Transaction ID: INT-9472836',
-    },
-    {
-      sender: 'Eric Ateba',
-      role: 'Seller',
-      time: '1:50 PM',
-      message: 'Checking now....',
-    },
-    {
-      sender: 'Eric Ateba',
-      role: 'Seller',
-      time: '2:05 PM',
-      message: 'I don\'t see anything. Are you sure you sent it to the right email?',
-    },
-    {
-      sender: 'Lucas Martin',
-      role: 'Buyer',
-      time: '2:08 PM',
-      message: 'Yes! eric.ateba2024@gmail.com. I have the confirmation. Check again.',
-    },
-    {
-      sender: 'Eric Ateba',
-      role: 'Seller',
-      time: '2:15 PM',
-      message: '',
-    },
-  ],
-}
+import FlagUsersModal from '@/components/ui/flag-users-modal'
+import BanUserModal from '@/components/ui/ban-user-modal'
+import RequestEvidenceModal from '@/components/ui/request-evidence-modal'
+import { disputeDetailFetcher, flagDisputeUsers, banDisputeUser, addDisputeNote, requestDisputeEvidence, resolveDispute } from '@/api/disputes'
+import { swrConfig } from '@/lib/swr-config'
+import { toast } from 'sonner'
 
 export default function DisputeDetailPage() {
   const router = useRouter()
   const params = useParams()
   const disputeId = params.id as string
 
+  // Fetch dispute details using SWR
+  const { data, isLoading, error, mutate } = useSWR(
+    disputeId ? `/admin/disputes/${disputeId}` : null,
+    disputeDetailFetcher,
+    swrConfig
+  )
+
+  const [flagUsersModalOpen, setFlagUsersModalOpen] = useState(false)
+  const [isFlaggingUsers, setIsFlaggingUsers] = useState(false)
+  const [banUserModalOpen, setBanUserModalOpen] = useState(false)
+  const [isBanningUser, setIsBanningUser] = useState(false)
+  const [isSavingNote, setIsSavingNote] = useState(false)
+  const [requestEvidenceModalOpen, setRequestEvidenceModalOpen] = useState(false)
+  const [isRequestingEvidence, setIsRequestingEvidence] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [isResolving, setIsResolving] = useState(false)
+
+  // Helper functions
+  const formatDate = (dateString: string) => {
+    if (!dateString) return '—'
+    const date = new Date(dateString)
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+  }
+
+  const getInitials = (name: string) => {
+    if (!name) return '—'
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const getPriority = (status: string): 'critical' | 'high' | 'normal' => {
+    // Check if auto_refund_warning contains URGENT
+    if (data?.auto_refund_warning?.toUpperCase().includes('URGENT')) {
+      return 'critical'
+    }
+    return 'normal'
+  }
+
+  const extractEscrowAmount = (escrowStatus: string): string => {
+    if (!escrowStatus) return '—'
+    const match = escrowStatus.match(/\(([^)]+)\)/)
+    return match ? match[1] : '—'
+  }
+
+  const parseCountdown = (countdown: string): string => {
+    if (!countdown || countdown.startsWith('-')) {
+      return 'Expired'
+    }
+    // Format as HH:MM
+    const parts = countdown.split(':')
+    if (parts.length >= 2) {
+      return `${parts[0]}:${parts[1]}`
+    }
+    return countdown
+  }
+
+  if (isLoading) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B82F6] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dispute details...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-600 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load dispute details</h2>
+          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : 'Dispute not found'}</p>
+          <button
+            onClick={() => router.push('/disputes')}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium"
+          >
+            Back to Disputes
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // Map API data to component props
+  const mappedDisputeData = {
+    id: data.dispute_id,
+    priority: getPriority(data.status),
+    priorityLabel: data.auto_refund_warning?.toUpperCase().includes('URGENT') ? 'CRITICAL' : 'NORMAL',
+    tradeId: data.trade_id.replace('#', ''),
+    timeOpen: data.time_opened || '—',
+    autoRefundTime: parseCountdown(data.countdown),
+    issueType: data.dispute_info.issue_type || '—',
+    reportedBy: { 
+      name: data.dispute_info.reported_by || '—', 
+      role: 'Buyer' // Not provided in API, using default
+    },
+    against: { 
+      name: data.dispute_info.against || '—', 
+      role: 'Seller' // Not provided in API, using default
+    },
+    tradeAmount: data.dispute_info.trade_amount || '—',
+    paymentMethod: data.dispute_info.payment_method || '—',
+    escrowStatus: data.dispute_info.escrow_status || '—',
+    opened: formatDate(data.dispute_info.opened),
+    escrowAmount: extractEscrowAmount(data.dispute_info.escrow_status),
+    buyerName: data.dispute_info.reported_by || '—',
+    sellerName: data.dispute_info.against || '—',
+    evidence: {
+      buyerClaim: {
+        name: data.dispute_info.reported_by || '—',
+        initials: getInitials(data.dispute_info.reported_by),
+        text: data.evidence && data.evidence.length > 0 
+          ? JSON.stringify(data.evidence) 
+          : '—',
+        imageLabel: '—',
+      },
+      sellerResponse: {
+        name: data.dispute_info.against || '—',
+        initials: getInitials(data.dispute_info.against),
+        text: data.evidence && data.evidence.length > 0 
+          ? JSON.stringify(data.evidence) 
+          : '—',
+        imageLabel: '—',
+      },
+      additionalContext: '—',
+    },
+    chatMessages: data.chat_history && data.chat_history.length > 0
+      ? data.chat_history.map((msg: any) => ({
+          sender: msg.sender || '—',
+          role: msg.role || '—',
+          time: msg.time || '—',
+          message: msg.message || '—',
+        }))
+      : [],
+  }
+
   const handleBack = () => {
     router.push('/disputes')
   }
 
-  const handleExport = () => {
-    console.log('Export evidence for:', disputeId)
+  const handleExport = async () => {
+    if (!disputeId) return
+
+    setIsExporting(true)
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+
+      if (!token) {
+        toast.error('Authentication required', {
+          description: 'Please log in again.',
+        })
+        return
+      }
+
+      // Build the export URL
+      const exportUrl = `${API_BASE_URL}/admin/disputes/${disputeId}/export-evidence`
+
+      // Fetch the Excel file
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Export failed: ${response.statusText}`)
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob()
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition')
+      let filename = 'dispute_evidence_export.xlsx'
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '')
+        }
+      }
+
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+
+      // Clean up
+      link.remove()
+      window.URL.revokeObjectURL(url)
+
+      toast.success('Evidence exported successfully', {
+        description: 'The evidence file has been downloaded.',
+      })
+    } catch (error: any) {
+      console.error('Export error:', error)
+      toast.error('Failed to export evidence', {
+        description: error?.message || 'An error occurred while exporting the evidence.',
+      })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const handleSaveNote = async (note: string) => {
+    console.log("Saving note in page:", note);
+    if (!disputeId || !note.trim()) return
+
+    setIsSavingNote(true)
+    try {
+      console.log("Adding note to API");
+      await addDisputeNote(disputeId, { note: note.trim() })
+      
+      toast.success('Note saved successfully', {
+        description: 'Admin note has been saved.',
+      })
+      
+      // Refresh dispute data to show the new note
+      mutate()
+    } catch (error: any) {
+      toast.error('Failed to save note', {
+        description: error?.response?.data?.message || 'An error occurred while saving the note.',
+      })
+      throw error // Re-throw to prevent proceeding with resolution
+    } finally {
+      setIsSavingNote(false)
+    }
   }
 
   const handleConfirm = (resolution: string, notes: string) => {
@@ -124,11 +290,132 @@ export default function DisputeDetailPage() {
   }
 
   const handleFlagBoth = () => {
-    console.log('Flag both users')
+    setFlagUsersModalOpen(true)
+  }
+
+  const handleFlagUsersSubmit = async (data: {
+    reason: string
+    flag_users: 'BUYER' | 'SELLER' | 'BOTH'
+  }) => {
+    if (!disputeId) return
+
+    setIsFlaggingUsers(true)
+    try {
+      await flagDisputeUsers(disputeId, data)
+      
+      toast.success('Users flagged successfully', {
+        description: `The selected user(s) have been flagged for this dispute.`,
+      })
+      
+      // Refresh dispute data
+      mutate()
+      
+      // Close modal
+      setFlagUsersModalOpen(false)
+    } catch (error: any) {
+      toast.error('Failed to flag users', {
+        description: error?.response?.data?.message || 'An error occurred while flagging the users.',
+      })
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsFlaggingUsers(false)
+    }
   }
 
   const handleBanSeller = () => {
-    console.log('Ban seller account')
+    setBanUserModalOpen(true)
+  }
+
+  const handleBanUserSubmit = async (data: {
+    reason: string
+    ban_user: 'BUYER' | 'SELLER'
+    duration_days: number
+  }) => {
+    if (!disputeId) return
+
+    setIsBanningUser(true)
+    try {
+      await banDisputeUser(disputeId, data)
+      
+      toast.success('User banned successfully', {
+        description: `The ${data.ban_user.toLowerCase()} has been banned ${data.duration_days === 0 ? 'permanently' : `for ${data.duration_days} day(s)`}.`,
+      })
+      
+      // Refresh dispute data
+      mutate()
+      
+      // Close modal
+      setBanUserModalOpen(false)
+    } catch (error: any) {
+      toast.error('Failed to ban user', {
+        description: error?.response?.data?.message || 'An error occurred while banning the user.',
+      })
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsBanningUser(false)
+    }
+  }
+
+  const handleRequestEvidence = () => {
+    setRequestEvidenceModalOpen(true)
+  }
+
+  const handleResolve = async (resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT') => {
+    if (!disputeId) return
+
+    setIsResolving(true)
+    try {
+      await resolveDispute(disputeId, { resolution })
+      
+      const resolutionText = resolution === 'RELEASE_TO_BUYER' 
+        ? 'released to buyer' 
+        : resolution === 'RELEASE_TO_SELLER'
+        ? 'released to seller'
+        : 'split between parties'
+      
+      toast.success('Dispute resolved successfully', {
+        description: `The escrow has been ${resolutionText}.`,
+      })
+      
+      // Refresh dispute data
+      mutate()
+    } catch (error: any) {
+      toast.error('Failed to resolve dispute', {
+        description: error?.response?.data?.message || 'An error occurred while resolving the dispute.',
+      })
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsResolving(false)
+    }
+  }
+
+  const handleRequestEvidenceSubmit = async (data: {
+    message: string
+    request_from: 'BUYER' | 'SELLER' | 'BOTH'
+  }) => {
+    if (!disputeId) return
+
+    setIsRequestingEvidence(true)
+    try {
+      await requestDisputeEvidence(disputeId, data)
+      
+      toast.success('Evidence request sent successfully', {
+        description: `Evidence request has been sent to ${data.request_from === 'BOTH' ? 'both parties' : `the ${data.request_from.toLowerCase()}`}.`,
+      })
+      
+      // Refresh dispute data
+      mutate()
+      
+      // Close modal
+      setRequestEvidenceModalOpen(false)
+    } catch (error: any) {
+      toast.error('Failed to send evidence request', {
+        description: error?.response?.data?.message || 'An error occurred while sending the evidence request.',
+      })
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsRequestingEvidence(false)
+    }
   }
 
   return (
@@ -145,59 +432,95 @@ export default function DisputeDetailPage() {
                 ← Back to Disputes
               </button>
               <div className="h-6 w-px bg-gray-300" />
-              <h1 className="text-3xl font-bold text-gray-900">Resolve Dispute #{mockDisputeData.id}</h1>
+              <h1 className="text-3xl font-bold text-gray-900">Resolve Dispute #{mappedDisputeData.id}</h1>
               <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
-                {mockDisputeData.priorityLabel}
+                {mappedDisputeData.priorityLabel}
               </span>
             </div>
             <p className="text-sm text-gray-600">
-              Trade #{mockDisputeData.tradeId} • Opened {mockDisputeData.timeOpen} ago
+              Trade #{mappedDisputeData.tradeId} • Opened {mappedDisputeData.timeOpen} ago
             </p>
           </div>
           <button
             onClick={handleExport}
-            className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors"
+            disabled={isExporting}
+            className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Export Evidence
+            {isExporting ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-700"></div>
+                <span>Exporting...</span>
+              </>
+            ) : (
+              'Export Evidence'
+            )}
           </button>
         </div>
 
         {/* Urgent Banner */}
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-          <p className="text-sm font-semibold text-red-800">
-            URGENT: Auto-refund in {mockDisputeData.autoRefundTime}. This dispute must be resolved within 48 hours. If no action is taken, {mockDisputeData.escrowAmount} will be automatically refunded to the buyer.
-          </p>
-        </div>
+        {data.auto_refund_warning && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <p className="text-sm font-semibold text-red-800">
+              {data.auto_refund_warning}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="flex gap-6">
         {/* Main Content Area */}
         <div className="flex-1 space-y-6">
-          <DisputeInfoCard dispute={mockDisputeData} />
+          <DisputeInfoCard dispute={mappedDisputeData} />
           <EvidenceCard
-            buyerClaim={mockDisputeData.evidence.buyerClaim}
-            sellerResponse={mockDisputeData.evidence.sellerResponse}
-            additionalContext={mockDisputeData.evidence.additionalContext}
+            buyerClaim={mappedDisputeData.evidence.buyerClaim}
+            sellerResponse={mappedDisputeData.evidence.sellerResponse}
+            additionalContext={mappedDisputeData.evidence.additionalContext}
           />
-          <ChatHistoryCard messages={mockDisputeData.chatMessages} />
+          <ChatHistoryCard messages={mappedDisputeData.chatMessages} />
         </div>
 
         {/* Sidebar */}
         <div className="w-96">
           <ResolutionPanel
-            autoRefundTime={mockDisputeData.autoRefundTime}
-            escrowAmount={mockDisputeData.escrowAmount}
-            buyerName={mockDisputeData.buyerName}
-            sellerName={mockDisputeData.sellerName}
+            autoRefundTime={mappedDisputeData.autoRefundTime}
+            escrowAmount={mappedDisputeData.escrowAmount}
+            buyerName={mappedDisputeData.buyerName}
+            sellerName={mappedDisputeData.sellerName}
             onConfirm={handleConfirm}
             onSaveDraft={handleSaveDraft}
             onViewBuyerHistory={handleViewBuyerHistory}
             onViewSellerHistory={handleViewSellerHistory}
             onFlagBoth={handleFlagBoth}
             onBanSeller={handleBanSeller}
+            onSaveNote={handleSaveNote}
+            isSavingNote={isSavingNote}
+            onRequestEvidence={handleRequestEvidence}
+            onResolve={handleResolve}
+            isResolving={isResolving}
           />
         </div>
       </div>
+
+      <FlagUsersModal
+        isOpen={flagUsersModalOpen}
+        onClose={() => setFlagUsersModalOpen(false)}
+        onSubmit={handleFlagUsersSubmit}
+        isLoading={isFlaggingUsers}
+      />
+
+      <BanUserModal
+        isOpen={banUserModalOpen}
+        onClose={() => setBanUserModalOpen(false)}
+        onSubmit={handleBanUserSubmit}
+        isLoading={isBanningUser}
+      />
+
+      <RequestEvidenceModal
+        isOpen={requestEvidenceModalOpen}
+        onClose={() => setRequestEvidenceModalOpen(false)}
+        onSubmit={handleRequestEvidenceSubmit}
+        isLoading={isRequestingEvidence}
+      />
     </div>
   )
 }

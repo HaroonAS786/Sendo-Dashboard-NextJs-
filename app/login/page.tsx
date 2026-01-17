@@ -2,7 +2,8 @@
 
 import React, { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { setAuthToken } from '@/utils/auth'
+import { login as loginAPI } from '@/api/auth'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 
 interface FormErrors {
   email?: string
@@ -16,6 +17,7 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   // Get redirect URL from query params (set by middleware)
   const redirectUrl = searchParams.get('redirect') || '/dashboard'
@@ -57,26 +59,20 @@ function LoginForm() {
 
     setIsSubmitting(true)
     setErrors({})
+    setErrorMessage(null)
 
-    // Simulate API call
     try {
-      // TODO: Replace with actual API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      console.log('Login attempt:', { email, password })
       
-      // In a real app, you would get the token from the API response
-      // For now, we'll use a mock token
-      const mockToken = 'mock-auth-token-' + Date.now()
+      // Call login API using fetch (only for login as requested)
+      await loginAPI(email, password)
       
-      // Set auth token in cookie
-      setAuthToken(mockToken)
-      
-      // Redirect to the original destination or dashboard
-      router.push(redirectUrl)
-      router.refresh() // Refresh to update middleware
+      // If successful, redirect to OTP page with email and redirect URL
+      const otpUrl = `/otp?email=${encodeURIComponent(email)}&redirect=${encodeURIComponent(redirectUrl)}`
+      router.push(otpUrl)
     } catch (error) {
       console.error('Login error:', error)
-      setErrors({ email: 'Invalid email or password' })
+      const message = error instanceof Error ? error.message : 'Invalid email or password'
+      setErrorMessage(message)
     } finally {
       setIsSubmitting(false)
     }
@@ -108,6 +104,11 @@ function LoginForm() {
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {errorMessage && (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          )}
           <div className="space-y-4 rounded-md shadow-sm">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">

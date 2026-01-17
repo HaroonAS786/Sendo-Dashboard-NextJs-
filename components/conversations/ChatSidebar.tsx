@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import { useState } from 'react'
 import StatusBadge from '@/components/transactions/StatusBadge'
 
 interface ChatSidebarProps {
@@ -54,7 +54,6 @@ export default function ChatSidebar({
   const handleSubmitFlag = () => {
     if (flags.length > 0) {
       onFlagConversation(flags)
-      setFlags([])
     }
   }
 

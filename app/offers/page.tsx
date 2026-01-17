@@ -1,99 +1,90 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import useSWR from 'swr'
 import OfferStatCard from '@/components/offers/OfferStatCard'
 import SearchBar from '@/components/transactions/SearchBar'
 import FilterDropdown from '@/components/offers/FilterDropdown'
 import OfferTable, { type Offer } from '@/components/offers/OfferTable'
-
-// Mock data
-const mockOffers: Offer[] = [
-  {
-    id: 'OFF-4821',
-    type: 'sell',
-    currency: 'EUR',
-    user: { name: 'John Doe', initials: 'JD', verified: true },
-    pair: 'EUR/XAF',
-    rate: '657.00',
-    rateChange: '+2.1%',
-    rateChangeType: 'positive',
-    availableAmount: '2,500 EUR',
-    minAmount: '100 EUR',
-    paymentMethod: 'Wise',
-    status: 'active',
-    statusLabel: 'Active',
-  },
-  {
-    id: 'OFF-4820',
-    type: 'buy',
-    currency: 'USD',
-    user: { name: 'Marie Kamga', initials: 'MK', verified: true },
-    pair: 'USD/XAF',
-    rate: '619.00',
-    rateChange: '+1.5%',
-    rateChangeType: 'positive',
-    availableAmount: '5,000 USD',
-    minAmount: '200 USD',
-    paymentMethod: 'Revolut',
-    status: 'reserved',
-    statusLabel: 'Reserved',
-  },
-  {
-    id: 'OFF-4819',
-    type: 'sell',
-    currency: 'CAD',
-    user: { name: 'Paul Ndi', initials: 'PN', verified: false },
-    pair: 'CAD/XAF',
-    rate: '650.00',
-    rateChange: '+14.2%',
-    rateChangeType: 'negative',
-    availableAmount: '1,800 CAD',
-    minAmount: '50 CAD',
-    paymentMethod: 'Interac',
-    status: 'flagged',
-    statusLabel: 'Flagged',
-    isFlagged: true,
-  },
-  {
-    id: 'OFF-4818',
-    type: 'sell',
-    currency: 'EUR',
-    user: { name: 'Sophie Bernard', initials: 'SB', verified: true },
-    pair: 'EUR/XAF',
-    rate: '665.00',
-    rateChange: '+8.5%',
-    rateChangeType: 'warning',
-    availableAmount: '800 EUR',
-    minAmount: '50 EUR',
-    paymentMethod: 'SEPA',
-    status: 'active',
-    statusLabel: 'Active',
-  },
-  {
-    id: 'OFF-4817',
-    type: 'buy',
-    currency: 'USD',
-    user: { name: 'Thomas Njoya', initials: 'TN', verified: true },
-    pair: 'USD/XAF',
-    rate: '615.50',
-    rateChange: '+0.8%',
-    rateChangeType: 'positive',
-    availableAmount: '3,200 USD',
-    minAmount: '100 USD',
-    paymentMethod: 'PayPal',
-    status: 'active',
-    statusLabel: 'Active',
-  },
-]
+import { Pagination } from '@/components/ui/pagination'
+import { offersFetcher, type ApiOffer } from '@/api/offers'
+import { swrConfig } from '@/lib/swr-config'
 
 export default function OffersPage() {
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState('All Types')
-  const [pairFilter, setPairFilter] = useState('All Pairs')
-  const [statusFilter, setStatusFilter] = useState('All Status')
-  const [rateFilter, setRateFilter] = useState('All Rates')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState('ALL')
+  const [currencyPair, setCurrencyPair] = useState('')
+  const [debouncedCurrencyPair, setDebouncedCurrencyPair] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [rateFilter, setRateFilter] = useState('ALL')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [isExporting, setIsExporting] = useState(false)
+
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+      setCurrentPage(1) // Reset to first page on new search
+    }, 500)
+
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Debounce currency pair
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCurrencyPair(currencyPair)
+      setCurrentPage(1) // Reset to first page on new filter
+    }, 500)
+
+    return () => clearTimeout(timer)
+  }, [currencyPair])
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [typeFilter, statusFilter, rateFilter])
+
+  // Build query parameters
+  const queryParams = useMemo(() => {
+    const params = new URLSearchParams()
+    params.set('page', currentPage.toString())
+    params.set('limit', '20')
+    
+    if (debouncedSearch) {
+      params.set('search', debouncedSearch)
+    }
+    
+    if (typeFilter !== 'ALL') {
+      params.set('type', typeFilter)
+    }
+    
+    if (debouncedCurrencyPair) {
+      params.set('currency_pair', encodeURIComponent(debouncedCurrencyPair))
+    }
+    
+    if (statusFilter !== 'ALL') {
+      params.set('status', statusFilter)
+    }
+    
+    if (rateFilter !== 'ALL') {
+      params.set('rate_deviation', rateFilter)
+    }
+
+    return params.toString()
+  }, [currentPage, debouncedSearch, typeFilter, debouncedCurrencyPair, statusFilter, rateFilter])
+
+  // Fetch offers data using SWR
+  const { data, isLoading, error, mutate } = useSWR(
+    `/admin/offers?${queryParams}`,
+    offersFetcher,
+    swrConfig
+  )
+
+  const [isRefreshing, setIsRefreshing] = useState(false)
 
   const handleView = (id: string) => {
     router.push(`/offers/${id}`)
@@ -111,12 +102,156 @@ export default function OffersPage() {
     console.log('Remove offer:', id)
   }
 
-  const handleExport = () => {
-    console.log('Export offers')
+  const handleExport = async () => {
+    setIsExporting(true)
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+
+      if (!token) {
+        console.error('No access token available')
+        alert('Authentication required. Please log in again.')
+        return
+      }
+
+      // Build the export URL with query parameters
+      const exportUrl = `${API_BASE_URL}/admin/offers/export/excel${queryParams ? `?${queryParams}` : ''}`
+
+      // Fetch the Excel file
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Export failed: ${response.statusText}`)
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob()
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition')
+      let filename = 'offers_export.xlsx'
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '')
+        }
+      }
+
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+
+      // Clean up
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Error exporting offers:', error)
+      alert('Failed to export offers. Please try again.')
+    } finally {
+      setIsExporting(false)
+    }
   }
 
-  const handleRefresh = () => {
-    console.log('Refresh offers')
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    await mutate()
+    setIsRefreshing(false)
+  }
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  // Map API offer to OfferTable format
+  const mapOfferToTableFormat = (offer: ApiOffer): Offer => {
+    const getInitials = (name: string) => {
+      return name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
+    }
+
+    const getRateChangeType = (rateChange: string): 'positive' | 'negative' | 'warning' | undefined => {
+      if (rateChange === 'N/A') return undefined
+      if (rateChange.startsWith('+')) {
+        const percent = parseFloat(rateChange.replace('%', '').replace('+', ''))
+        if (percent > 10) return 'warning'
+        return 'positive'
+      }
+      if (rateChange.startsWith('-')) {
+        return 'negative'
+      }
+      return undefined
+    }
+
+    const getStatus = (status: string): 'active' | 'reserved' | 'flagged' => {
+      const statusLower = status.toLowerCase()
+      if (statusLower === 'active') return 'active'
+      if (statusLower === 'reserved' || statusLower === 'paused') return 'reserved'
+      if (statusLower === 'flagged' || statusLower === 'deleted') return 'flagged'
+      return 'active'
+    }
+
+    const getCurrency = (pair: string): string => {
+      const parts = pair.split('/')
+      return parts[0] || ''
+    }
+
+    return {
+      id: offer.offer_id,
+      type: offer.type.toLowerCase() as 'sell' | 'buy',
+      currency: getCurrency(offer.pair),
+      user: {
+        name: offer.user.name,
+        initials: getInitials(offer.user.name),
+        verified: offer.user.verified,
+      },
+      pair: offer.pair,
+      rate: offer.rate,
+      rateChange: offer.rate_change,
+      rateChangeType: getRateChangeType(offer.rate_change),
+      availableAmount: offer.available_amount.amount,
+      minAmount: offer.available_amount.min,
+      paymentMethod: offer.payment_method,
+      status: getStatus(offer.status),
+      statusLabel: offer.status,
+      isFlagged: offer.status.toLowerCase() === 'flagged',
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-600 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load offers</h2>
+          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : 'An error occurred'}</p>
+          <button
+            onClick={handleRefresh}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -127,15 +262,31 @@ export default function OffersPage() {
         <div className="flex gap-3">
           <button
             onClick={handleExport}
-            className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-300 transition-colors"
+            disabled={isExporting}
+            className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Export Offers
+            {isExporting ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-700"></div>
+                <span>Exporting...</span>
+              </>
+            ) : (
+              'Export Offers'
+            )}
           </button>
           <button
             onClick={handleRefresh}
-            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors"
+            disabled={isRefreshing}
+            className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium hover:bg-[#3B82F6] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Refresh
+            {isRefreshing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <span>Refreshing...</span>
+              </>
+            ) : (
+              'Refresh'
+            )}
           </button>
         </div>
       </div>
@@ -144,26 +295,26 @@ export default function OffersPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <OfferStatCard
           title="Active Offers"
-          value="87"
-          detail="+12 today"
+          value={data?.stats.active_offers.toString() || '0'}
+          detail={data?.stats.active_offers_change || '—'}
           detailColor="green"
         />
         <OfferStatCard
           title="Sell Offers"
-          value="52"
-          detail="EUR/USD/CAD → XAF"
+          value={data?.stats.sell_offers.toString() || '0'}
+          detail={data?.stats.sell_pairs_subtitle || '—'}
           detailColor="green"
         />
         <OfferStatCard
           title="Buy Offers"
-          value="35"
-          detail="XAF → EUR/USD/CAD"
+          value={data?.stats.buy_offers.toString() || '0'}
+          detail={data?.stats.buy_pairs_subtitle || '—'}
           detailColor="green"
         />
         <OfferStatCard
           title="Flagged Offers"
-          value="3"
-          detail="Suspicious rates"
+          value={data?.stats.flagged_offers.toString() || '0'}
+          detail={data?.stats.flagged_offers_reason || '—'}
           detailColor="red"
         />
       </div>
@@ -178,25 +329,29 @@ export default function OffersPage() {
           />
           <FilterDropdown
             label="TYPE"
-            options={['All Types', 'Sell', 'Buy']}
+            options={['ALL', 'BUY', 'SELL']}
             value={typeFilter}
             onChange={setTypeFilter}
           />
-          <FilterDropdown
-            label="CURRENCY PAIR"
-            options={['All Pairs', 'EUR/XAF', 'USD/XAF', 'CAD/XAF']}
-            value={pairFilter}
-            onChange={setPairFilter}
-          />
+          <div className="relative">
+            <label className="block text-xs font-medium text-gray-700 mb-1">CURRENCY PAIR</label>
+            <input
+              type="text"
+              value={currencyPair}
+              onChange={(e) => setCurrencyPair(e.target.value)}
+              placeholder="e.g., EUR/XAF"
+              className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
           <FilterDropdown
             label="STATUS"
-            options={['All Status', 'Active', 'Reserved', 'Flagged']}
+            options={['ALL', 'ACTIVE', 'PAUSED', 'DELETED', 'EXPIRED']}
             value={statusFilter}
             onChange={setStatusFilter}
           />
           <FilterDropdown
             label="RATE DEVIATION"
-            options={['All Rates', 'Normal', 'High', 'Extreme']}
+            options={['ALL', 'HIGH', 'NORMAL', 'LOW']}
             value={rateFilter}
             onChange={setRateFilter}
           />
@@ -204,13 +359,41 @@ export default function OffersPage() {
       </div>
 
       {/* Offers Table */}
+      {isLoading ? (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B82F6] mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading offers...</p>
+          </div>
+        </div>
+      ) : data && data.offers.length > 0 ? (
+        <>
       <OfferTable
-        offers={mockOffers}
+            offers={data.offers.map(mapOfferToTableFormat)}
         onView={handleView}
         onSuspend={handleSuspend}
         onReview={handleReview}
         onRemove={handleRemove}
       />
+          {data.total_pages > 1 && (
+            <div className="mt-4">
+              <Pagination
+                currentPage={data.page}
+                totalPages={data.total_pages}
+                hasPrevious={data.page > 1}
+                hasNext={data.page < data.total_pages}
+                onPageChange={handlePageChange}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+          <div className="text-center text-gray-500">
+            <p>No offers found</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

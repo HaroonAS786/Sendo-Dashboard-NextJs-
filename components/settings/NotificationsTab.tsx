@@ -58,7 +58,9 @@ export default function NotificationsTab({ settings, onUpdate }: NotificationsTa
   }
 
   const updateNotification = (category: 'adminAlerts' | 'userNotifications', key: string, field: 'email' | 'inApp', value: boolean) => {
-    const current = settings[category][key as keyof typeof settings[category]] as NotificationSetting
+    const categorySettings = settings[category]
+    const current = (categorySettings as Record<string, NotificationSetting>)[key]
+    if (!current) return
     const updated = { ...current, [field]: value }
     onUpdate(`${category}.${key}`, updated)
   }

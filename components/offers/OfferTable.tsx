@@ -123,12 +123,12 @@ export default function OfferTable({ offers, onView, onSuspend, onReview, onRemo
                       >
                         View
                       </button>
-                      <button
+                      {/* <button
                         onClick={() => onSuspend?.(offer.id)}
                         className="px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 text-xs font-medium"
                       >
                         Suspend
-                      </button>
+                      </button> */}
                     </>
                   )}
                 </td>

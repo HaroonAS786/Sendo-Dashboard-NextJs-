@@ -1,4 +1,3 @@
-import React from 'react'
 
 interface AnalyticsMetricCardProps {
   title: string
