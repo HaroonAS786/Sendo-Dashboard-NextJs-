@@ -167,45 +167,45 @@ export default function AnalyticsPage() {
         </div>
       ) : data ? (
         <>
-          {/* Key Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-            <AnalyticsMetricCard
+      {/* Key Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <AnalyticsMetricCard
               title={`Total Volume (${days}d)`}
               value={formatAmount(data.stats.total_volume)}
               trend={{ value: data.stats.volume_change, direction: parseTrendDirection(data.stats.volume_change) }}
-            />
-            <AnalyticsMetricCard
-              title="Completed Trades"
+        />
+        <AnalyticsMetricCard
+          title="Completed Trades"
               value={data.stats.completed_trades.toLocaleString()}
               trend={{ value: data.stats.trades_change, direction: parseTrendDirection(data.stats.trades_change) }}
-            />
-            <AnalyticsMetricCard
-              title="Avg Trade Value"
+        />
+        <AnalyticsMetricCard
+          title="Avg Trade Value"
               value={formatAmount(data.stats.avg_trade_value)}
               trend={{ value: data.stats.avg_value_change, direction: parseTrendDirection(data.stats.avg_value_change) }}
-            />
-            <AnalyticsMetricCard
-              title="Success Rate"
+        />
+        <AnalyticsMetricCard
+          title="Success Rate"
               value={`${data.stats.success_rate.toFixed(1)}%`}
               trend={{ value: data.stats.success_rate_change, direction: parseTrendDirection(data.stats.success_rate_change) }}
-            />
-          </div>
+        />
+      </div>
 
-          {/* Volume Chart */}
-          <div className="mb-6">
+      {/* Volume Chart */}
+      <div className="mb-6">
             <VolumeChart
               title="Trade Volume Trend (XAF)"
               period={getPeriodLabel(days)}
               data={data.trade_volume_trend}
             />
-          </div>
+      </div>
 
-          {/* Data Tables */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Data Tables */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <CurrencyPairTable data={mapCurrencyPairs()} />
             <PaymentMethodTable data={mapPaymentMethods()} />
             <TopUsersTable data={mapTopUsers()} />
-          </div>
+      </div>
         </>
       ) : null}
     </div>
