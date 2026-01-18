@@ -100,11 +100,34 @@ const menuItems: MenuItem[] = [
 export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
 
   const handleLogout = () => {
     logout()
   }
+
+  const getInitials = (name: string) => {
+    if (!name) return '—'
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const getUserDisplayName = () => {
+    return user?.name || '—'
+  }
+
+  const getUserRole = () => {
+    if (!user?.role) return '—'
+    if (user.role === 'SUPER_ADMIN') return 'Super Admin'
+    if (user.role === 'ADMIN') return 'Admin'
+    return user.role
+  }
+
+  const userInitials = user ? getInitials(user.name) : '—'
 
   return (
     <div className="flex flex-col h-screen w-64 bg-gray-900 text-white">
@@ -142,11 +165,11 @@ export default function Sidebar() {
         <div className="bg-gray-800 rounded-lg p-4 mb-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-purple-600 flex items-center justify-center text-white font-semibold">
-              JD
+              {userInitials}
             </div>
             <div className="flex-1">
-              <p className="text-white font-medium">John Doe</p>
-              <p className="text-gray-400 text-sm">Admin</p>
+              <p className="text-white font-medium">{getUserDisplayName()}</p>
+              <p className="text-gray-400 text-sm">{getUserRole()}</p>
             </div>
           </div>
         </div>

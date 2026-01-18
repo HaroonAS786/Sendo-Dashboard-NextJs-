@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { login as loginAPI } from '@/api/auth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { useAuth } from '@/src/contexts/AuthContext'
 
 interface FormErrors {
   email?: string
@@ -18,7 +19,7 @@ function LoginForm() {
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
+  const { setSignInEmail } = useAuth()
   // Get redirect URL from query params (set by middleware)
   const redirectUrl = searchParams.get('redirect') || '/dashboard'
 
@@ -65,10 +66,10 @@ function LoginForm() {
       
       // Call login API using fetch (only for login as requested)
       await loginAPI(email, password)
-      
+      setSignInEmail(email)
       // If successful, redirect to OTP page with email and redirect URL
-      const otpUrl = `/otp?email=${encodeURIComponent(email)}&redirect=${encodeURIComponent(redirectUrl)}`
-      router.push(otpUrl)
+        const otpUrl = `/otp?redirect=${encodeURIComponent(redirectUrl)}`
+        router.push(otpUrl)
     } catch (error) {
       console.error('Login error:', error)
       const message = error instanceof Error ? error.message : 'Invalid email or password'
