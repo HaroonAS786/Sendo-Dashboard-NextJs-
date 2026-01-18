@@ -10,6 +10,8 @@ interface AuthContextType {
   isLoading: boolean
   isAuthenticated: boolean
   isUserAdmin: boolean
+  signInEmail: string | null
+  setSignInEmail: (email: string | null) => void
   logout: () => Promise<void>
   refreshAuth: () => Promise<void>
 }
@@ -18,6 +20,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [signInEmail, setSignInEmail] = useState<string | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isUserAdmin, setIsUserAdmin] = useState(false)
@@ -83,10 +86,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: AuthContextType = {
     user,
+    signInEmail,
     token,
     isLoading,
     isAuthenticated: isAuthenticatedValue,
     isUserAdmin,
+    setSignInEmail,
     logout,
     refreshAuth,
   }

@@ -13,14 +13,14 @@ interface FormErrors {
 function OTPForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { refreshAuth } = useAuth()
+  const { refreshAuth, signInEmail } = useAuth()
   const [otp, setOtp] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   // Get email and redirect URL from query params (set by login page)
-  const email = searchParams.get('email') || ''
+  const email = signInEmail || ''
   const redirectUrl = searchParams.get('redirect') || '/dashboard'
 
   const validateOTP = (otp: string): string | undefined => {
