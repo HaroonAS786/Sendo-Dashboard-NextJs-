@@ -120,6 +120,8 @@ export default function TransactionsPage() {
   // selectedType maps to backend 'type' query param (but contains transaction statuses: IN_PROGRESS, PROCESSING, etc.)
   const [selectedStatus, setSelectedStatus] = useState<TransactionFilterStatus>('ALL')
   const [selectedType, setSelectedType] = useState<TransactionFilterType>('ALL')
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [page, setPage] = useState(1)
 
   // Debounce search
@@ -186,14 +188,84 @@ export default function TransactionsPage() {
     console.log('Resolve dispute for:', id)
   }
 
-  const handleExport = () => {
-    // Handle export functionality
-    toast.info('Export functionality coming soon')
+  const handleExport = async () => {
+    setIsExporting(true)
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+
+      if (!token) {
+        console.error('No access token available')
+        toast.error('Authentication required. Please log in again.')
+        return
+      }
+
+      // Build the export URL with current query parameters
+      const exportParams = new URLSearchParams()
+      if (selectedStatus !== 'ALL') {
+        exportParams.set('status', selectedStatus)
+      }
+      if (selectedType !== 'ALL') {
+        exportParams.set('type', selectedType)
+      }
+      if (debouncedSearch) {
+        exportParams.set('search', debouncedSearch)
+      }
+
+      const exportUrl = `${API_BASE_URL}/admin/transactions/export${exportParams.toString() ? `?${exportParams.toString()}` : ''}`
+
+      // Fetch the Excel file
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Export failed: ${response.statusText}`)
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob()
+
+      // Create a download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition')
+      let filename = 'transactions_export.xlsx'
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '')
+        }
+      }
+
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+
+      // Clean up
+      link.remove()
+      window.URL.revokeObjectURL(url)
+
+      toast.success('Transactions exported successfully')
+    } catch (error) {
+      console.error('Error exporting transactions:', error)
+      toast.error('Failed to export transactions. Please try again.')
+    } finally {
+      setIsExporting(false)
+    }
   }
 
-  const handleRefresh = () => {
-    refreshTransactions()
-    toast.success('Transactions refreshed')
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    await refreshTransactions()
+    setIsRefreshing(false)
   }
 
   // Format stats values
@@ -220,15 +292,24 @@ export default function TransactionsPage() {
         <div className="flex gap-3">
           <button
             onClick={handleExport}
-            className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            disabled={isExporting}
+            className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Export Data
+            {isExporting ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-700"></div>
+                <span>Exporting...</span>
+              </>
+            ) : (
+              'Export Data'
+            )}
           </button>
           <button
             onClick={handleRefresh}
+            disabled={isRefreshing}
             className="px-4 py-2 bg-[#3B82F6] text-white rounded-md text-sm font-medium transition-colors"
           >
-            Refresh
+            {isRefreshing ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
       </div>
