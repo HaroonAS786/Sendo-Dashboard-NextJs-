@@ -6,8 +6,16 @@ export interface Transaction {
   id: string
   status: 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit'
   statusLabel: string
-  seller: { name: string; initials: string; verified: boolean }
-  buyer: { name: string; initials: string; verified: boolean }
+  seller: {
+    name: string
+    initials: string
+    verified?: boolean
+  }
+  buyer: {
+    name: string
+    initials: string
+    verified?: boolean
+  }
   currencyPair: string
   amountToReceive: string
   amountToSend: string
