@@ -1,99 +1,96 @@
 'use client'
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useRouter, useParams } from 'next/navigation'
+import useSWR from 'swr'
 import TransactionInfo from '@/components/transactions/TransactionInfo'
-import ChatPreview from '@/components/transactions/ChatPreview'
 import Participants from '@/components/transactions/Participants'
 import TransactionTimeline from '@/components/transactions/TransactionTimeline'
+import {
+  transactionDetailFetcher,
+  transactionTimelineFetcher,
+  type TransactionDetail,
+  type TransactionTimelineResponse,
+} from '@/src/api/transactions'
+import { swrConfig } from '@/lib/swr-config'
+import { format } from 'date-fns'
+import { toast } from 'sonner'
 
-// Mock data - in real app, fetch based on ID
-const mockTransactionData = {
-  id: 'TRD-8472',
-  status: 'buyer-paid' as const,
-  statusLabel: 'Buyer Paid',
-  currencyPair: 'EUR/XAF',
-  exchangeRate: '657.00 XAF per EUR',
-  amountEUR: '500 EUR',
-  amountXAF: '328,500 XAF',
-  escrowStatus: 'Locked (328,500 XAF)',
-  paymentMethod: 'Wise',
-  timer: '08:32 remaining (45 min limit)',
-  created: 'Nov 28, 2025 at 3:42 PM',
-  seller: {
-    name: 'John Doe',
-    initials: 'JD',
-    verified: true,
-    email: 'john.doe@email.com',
-    paymentDetails: {
-      type: 'Wise Account',
-      account: 'john.doe@wise.com',
-      iban: 'DE89 3704 0044 0532 0130 00',
-    },
-  },
-  buyer: {
-    name: 'Marie Kamga',
-    initials: 'MK',
-    verified: true,
-    email: 'marie.k@email.com',
-    paymentDetails: {
-      type: 'Wise Account',
-      account: 'marie.kamga@wise.com',
-      iban: 'FR76 3000 4001 8000 0123 4567 89',
-    },
-  },
-  timeline: [
-    {
-      time: 'Nov 28, 3:42 PM',
-      event: 'Trade Created',
-      description: 'John initiated trade from offer #OFF-4821',
-      status: 'completed' as const,
-    },
-    {
-      time: 'Nov 28, 3:43 PM',
-      event: 'XAF Deposited to Escrow',
-      description: '328,500 XAF locked from Marie\'s wallet',
-      status: 'completed' as const,
-    },
-    {
-      time: 'Nov 28, 3:45 PM',
-      event: 'Trade Started',
-      description: '45-minute timer activated for Wise payment',
-      status: 'completed' as const,
-    },
-    {
-      time: 'Nov 28, 3:58 PM',
-      event: 'Buyer Marked as Paid',
-      description: 'Marie claims EUR payment sent via Wise',
-      status: 'in-progress' as const,
-    },
-  ],
-  chatMessages: [
-    {
-      sender: 'John Doe',
-      role: 'Seller' as const,
-      time: '3:42 PM',
-      message: 'Hi! I\'m ready to send 500 EUR via Wise. Please confirm your XAF wallet is ready.',
-    },
-    {
-      sender: 'Marie Kamga',
-      role: 'Buyer' as const,
-      time: '3:43 PM',
-      message: 'Yes, I\'ve deposited 328,500 XAF. It\'s locked in escrow now. Ready when you are!',
-    },
-    {
-      sender: 'John Doe',
-      role: 'Seller' as const,
-      time: '3:45 PM',
-      message: 'Perfect. Sending now via Wise to your account ending in 4892.',
-    },
-    {
-      sender: 'Marie Kamga',
-      role: 'Buyer' as const,
-      time: '3:58 PM',
-      message: 'Payment sent! Transaction ID: WS-84729361. Please confirm receipt.',
-    },
-  ],
+// Helper function to get initials from name
+const getInitials = (name: string | null | undefined): string => {
+  if (!name) return 'U'
+  const parts = name.trim().split(' ')
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  }
+  return name.substring(0, 2).toUpperCase()
+}
+
+// Helper function to map backend status to frontend status
+const mapStatus = (status: string | null | undefined): { status: 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit'; label: string } => {
+  if (!status) return { status: 'active', label: 'Unknown' }
+  
+  const statusMap: Record<string, { status: 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit'; label: string }> = {
+    IN_PROGRESS: { status: 'active', label: 'In Progress' },
+    PROCESSING: { status: 'active', label: 'Processing' },
+    PENDING: { status: 'pending-deposit', label: 'Pending' },
+    COMPLETED: { status: 'completed', label: 'Completed' },
+    FAILED: { status: 'disputed', label: 'Failed' },
+    CANCELLED: { status: 'disputed', label: 'Cancelled' },
+    REVIEW: { status: 'pending-deposit', label: 'Under Review' },
+    SELLER_CONFIRMS: { status: 'buyer-paid', label: 'Seller Confirms' },
+  }
+  return statusMap[status] || { status: 'active', label: status }
+}
+
+// Helper function to format currency amount
+const formatCurrency = (amount: string | null | undefined, currency: string | null | undefined): string => {
+  if (!amount || !currency) return 'N/A'
+  const numAmount = parseFloat(amount)
+  if (isNaN(numAmount)) return `${amount} ${currency}`
+  
+  const formatted = numAmount.toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
+  return `${formatted} ${currency}`
+}
+
+// Helper function to format date
+const formatDate = (dateString: string | null | undefined): string => {
+  if (!dateString) return 'N/A'
+  try {
+    const date = new Date(dateString)
+    return format(date, 'MMM d, yyyy \'at\' h:mm a')
+  } catch {
+    return dateString
+  }
+}
+
+// Helper function to format timeline date
+const formatTimelineDate = (dateString: string | null | undefined): string => {
+  if (!dateString) return 'N/A'
+  try {
+    const date = new Date(dateString)
+    return format(date, 'MMM d, h:mm a')
+  } catch {
+    return dateString
+  }
+}
+
+// Helper function to map timeline status
+const mapTimelineStatus = (status: string | null | undefined): 'completed' | 'in-progress' | 'pending' => {
+  if (!status) return 'pending'
+  
+  const statusMap: Record<string, 'completed' | 'in-progress' | 'pending'> = {
+    COMPLETED: 'completed',
+    PROCESSING: 'in-progress',
+    IN_PROGRESS: 'in-progress',
+    PENDING: 'pending',
+    FAILED: 'completed',
+    CANCELLED: 'completed',
+  }
+  return statusMap[status] || 'pending'
 }
 
 export default function TransactionDetailPage() {
@@ -101,28 +98,210 @@ export default function TransactionDetailPage() {
   const params = useParams()
   const transactionId = params.id as string
 
+  // Fetch transaction details
+  const {
+    data: transactionDetail,
+    error: detailError,
+    isLoading: detailLoading,
+  } = useSWR(
+    transactionId ? `/admin/transactions/${transactionId}` : null,
+    transactionDetailFetcher,
+    swrConfig
+  )
+
+  // Fetch timeline
+  const {
+    data: timelineData,
+    error: timelineError,
+    isLoading: timelineLoading,
+  } = useSWR(
+    transactionId ? `/admin/transactions/${transactionId}/timeline` : null,
+    transactionTimelineFetcher,
+    swrConfig
+  )
+
+  // Map transaction detail to component format
+  const mappedTransaction = useMemo(() => {
+    if (!transactionDetail) return null
+
+    const statusMapping = mapStatus(transactionDetail.status)
+    const tradeInfo = transactionDetail.trade_info
+    const fromCurrency = tradeInfo?.from_currency || 'EUR'
+    const toCurrency = tradeInfo?.to_currency || transactionDetail.currency || 'XAF'
+    const currencyPair = `${fromCurrency}/${toCurrency}`
+
+    // Calculate exchange rate if we have both amounts
+    let exchangeRate = 'N/A'
+    if (transactionDetail.amount_requested && transactionDetail.amount_paid) {
+      const requested = parseFloat(transactionDetail.amount_requested)
+      const paid = parseFloat(transactionDetail.amount_paid)
+      if (!isNaN(requested) && !isNaN(paid) && requested > 0) {
+        const rate = paid / requested
+        exchangeRate = `${rate.toFixed(2)} ${toCurrency} per ${fromCurrency}`
+      }
+    }
+
+    return {
+      id: transactionDetail.reference || transactionDetail.id,
+      status: statusMapping.status,
+      statusLabel: statusMapping.label,
+      currencyPair,
+      exchangeRate,
+      amountEUR: formatCurrency(transactionDetail.amount_requested, fromCurrency),
+      amountXAF: formatCurrency(transactionDetail.amount_paid, toCurrency),
+      escrowStatus: transactionDetail.balance_after 
+        ? `Locked (${formatCurrency(transactionDetail.balance_after, transactionDetail.currency)})`
+        : 'N/A',
+      paymentMethod: transactionDetail.payment_method || 'N/A',
+      timer: 'N/A', // Timer would need to be calculated from expires_at if available
+      created: formatDate(transactionDetail.created_at),
+    }
+  }, [transactionDetail])
+
+  // Map participants
+  const mappedParticipants = useMemo(() => {
+    if (!transactionDetail?.participants) return null
+
+    const seller = transactionDetail.participants.seller || transactionDetail.user
+    const buyer = transactionDetail.participants.buyer
+
+    if (!seller) return null
+
+    // Extract payment details from buyer's payment_method if available
+    const getPaymentDetails = (paymentMethod: Record<string, any> | null | undefined) => {
+      if (!paymentMethod || typeof paymentMethod !== 'object') {
+        return {
+          type: 'N/A',
+          account: 'N/A',
+          iban: 'N/A',
+        }
+      }
+
+      // Try to extract common payment method fields
+      const type = paymentMethod.type || paymentMethod.method || 'N/A'
+      const account = paymentMethod.account || paymentMethod.email || paymentMethod.account_number || 'N/A'
+      const iban = paymentMethod.iban || paymentMethod.account_iban || 'N/A'
+
+      return { type, account, iban }
+    }
+
+    return {
+      seller: {
+        name: seller.name || 'Unknown',
+        initials: getInitials(seller.name),
+        verified: false, // API doesn't provide verification status
+        email: seller.email || 'N/A',
+        paymentDetails: {
+          type: 'N/A',
+          account: 'N/A',
+          iban: 'N/A',
+        },
+      },
+      buyer: buyer ? {
+        name: buyer.name || 'Unknown',
+        initials: getInitials(buyer.name),
+        verified: false,
+        email: buyer.email || 'N/A',
+        paymentDetails: getPaymentDetails(buyer.payment_method),
+      } : {
+        name: 'Unknown',
+        initials: 'U',
+        verified: false,
+        email: 'N/A',
+        paymentDetails: {
+          type: 'N/A',
+          account: 'N/A',
+          iban: 'N/A',
+        },
+      },
+    }
+  }, [transactionDetail])
+
+  // Map timeline
+  const mappedTimeline = useMemo(() => {
+    if (!timelineData?.timeline) return []
+
+    return timelineData.timeline.map((event) => ({
+      time: formatTimelineDate(event.timestamp),
+      event: event.event || 'Unknown Event',
+      description: event.description || 'No description',
+      status: mapTimelineStatus(event.status),
+    }))
+  }, [timelineData])
+
   const handleBack = () => {
     router.push('/transactions')
   }
 
   const handleExport = () => {
-    console.log('Export transaction:', transactionId)
+    toast.info('Export functionality coming soon')
   }
 
   const handleOpenChat = () => {
-    console.log('Open chat for:', transactionId)
+    // Navigate to chat using exchange_request_id if available
+    const exchangeRequestId = transactionDetail?.trade_info?.exchange_request_id
+    if (exchangeRequestId) {
+      router.push(`/conversations/${exchangeRequestId}`)
+    } else {
+      toast.error('Chat not available for this transaction')
+    }
   }
 
   const handleReleaseEscrow = () => {
-    console.log('Release escrow for:', transactionId)
+    toast.info('Release escrow functionality coming soon')
   }
 
   const handleCancelTrade = () => {
-    console.log('Cancel trade:', transactionId)
+    toast.info('Cancel trade functionality coming soon')
   }
 
   const handleFreezeFunds = () => {
-    console.log('Freeze funds for:', transactionId)
+    toast.info('Freeze funds functionality coming soon')
+  }
+
+  // Loading state
+  if (detailLoading || timelineLoading) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="flex items-center justify-center h-64">
+          <p className="text-gray-600">Loading transaction details...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Error state
+  if (detailError || timelineError) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <p className="text-red-800">Error loading transaction details. Please try again.</p>
+          <button
+            onClick={handleBack}
+            className="mt-4 px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium"
+          >
+            Back to Transactions
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // No data state
+  if (!mappedTransaction || !mappedParticipants) {
+    return (
+      <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <p className="text-yellow-800">Transaction not found.</p>
+          <button
+            onClick={handleBack}
+            className="mt-4 px-4 py-2 bg-yellow-600 text-white rounded-md text-sm font-medium"
+          >
+            Back to Transactions
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -131,7 +310,7 @@ export default function TransactionDetailPage() {
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex flex-col">
-            <span className="text-sm text-gray-600">#{transactionId}</span>
+            <span className="text-sm text-gray-600">#{mappedTransaction.id}</span>
             <h1 className="text-2xl font-bold text-gray-900">Transaction Details</h1>
           </div>
           <div className="flex gap-3">
@@ -160,24 +339,17 @@ export default function TransactionDetailPage() {
       <div className="flex gap-6">
         {/* Main Content Area */}
         <div className="flex-1 space-y-6">
-          <TransactionInfo transaction={mockTransactionData} />
-          <ChatPreview
-            messages={mockTransactionData.chatMessages}
-            sellerName={mockTransactionData.seller.name}
-            buyerName={mockTransactionData.buyer.name}
-            onOpenFullChat={handleOpenChat}
-            onExportChat={handleExport}
-          />
+          <TransactionInfo transaction={mappedTransaction} />
         </div>
 
         {/* Sidebar */}
         <div className="w-80 space-y-6">
           <Participants
-            seller={mockTransactionData.seller}
-            buyer={mockTransactionData.buyer}
+            seller={mappedParticipants.seller}
+            buyer={mappedParticipants.buyer}
           />
           <TransactionTimeline
-            timeline={mockTransactionData.timeline}
+            timeline={mappedTimeline}
             onReleaseEscrow={handleReleaseEscrow}
             onCancelTrade={handleCancelTrade}
             onFreezeFunds={handleFreezeFunds}
@@ -187,4 +359,3 @@ export default function TransactionDetailPage() {
     </div>
   )
 }
-

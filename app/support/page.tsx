@@ -1,0 +1,1077 @@
+"use client";
+
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useInView } from "react-intersection-observer";
+import { useSearchParams, useRouter } from "next/navigation";
+import useSWR from "swr";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  FiSearch,
+  FiPaperclip,
+  FiLink,
+  FiFileText,
+  FiTag,
+  FiSend,
+} from "react-icons/fi";
+import { HiOutlineEmojiHappy } from "react-icons/hi";
+import {
+  chatsFetcher,
+  messagesFetcher,
+  chatInfoFetcher,
+  buildChatsQuery,
+  buildMessagesQuery,
+  Chat,
+  Message,
+  ChatInfoResponse,
+} from "@/api/messages";
+import { useSupportChat } from "@/contexts/SupportChatContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { swrConfig } from "@/lib/swr-config";
+import { format, formatDistanceToNow } from "date-fns";
+import Image from "next/image";
+import { toast } from "sonner";
+// import ConfirmationModal from "@/components/ui/ConfirmationModal";
+import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import styles from "./SupportPage.module.css";
+
+// Helper function to format time ago
+const formatTimeAgo = (dateString: string | null | undefined): string => {
+  if (!dateString) return "Unknown";
+  try {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
+
+    if (diffInHours < 24) {
+      return formatDistanceToNow(date, { addSuffix: true });
+    } else {
+      return format(date, "MMM d");
+    }
+  } catch {
+    return dateString;
+  }
+};
+
+// Helper to get initials
+const getInitials = (
+  firstName: string | null | undefined,
+  lastName: string | null | undefined,
+  name: string | null | undefined
+): string => {
+  const firstInitial = (firstName?.charAt(0) || "").toUpperCase();
+  const lastInitial = (lastName?.charAt(0) || "").toUpperCase();
+  if (firstInitial || lastInitial) {
+    return `${firstInitial}${lastInitial}`;
+  }
+  return (name?.charAt(0) || "U").toUpperCase();
+};
+
+const quickReplies = [
+  {
+    category: "Order Status Update",
+    text: "Let me check the status...",
+  },
+  {
+    category: "Verification Help",
+    text: "To verify your account...",
+  },
+  {
+    category: "Refund Process",
+    text: "Refunds take 5-7 business days...",
+  },
+];
+
+export default function SupportPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [messageInput, setMessageInput] = useState("");
+  const [chatsPage, setChatsPage] = useState(1);
+  const [allChats, setAllChats] = useState<Chat[]>([]);
+  const [messagesPage, setMessagesPage] = useState(1);
+  const [allMessages, setAllMessages] = useState<Message[]>([]);
+  const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
+  const [suspendModalOpen, setSuspendModalOpen] = useState(false);
+  const [isSuspendingUser, setIsSuspendingUser] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [chatInfo, setChatInfo] = useState<ChatInfoResponse | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+
+  const {
+    connected,
+    setActiveChat,
+    setChatMessages,
+    messages: socketMessages,
+    sendMessage: sendSocketMessage,
+    sendImage: sendSocketImage,
+    markAllRead,
+  } = useSupportChat();
+
+  const { user } = useAuth();
+
+  // Debounce search
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setChatsPage(1);
+      // setAllChats([]);
+    }, 500);
+
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
+  // Fetch chats with SWR
+  const chatsQuery = buildChatsQuery({
+    page: chatsPage,
+    limit: 10,
+    search: debouncedSearch || undefined,
+  });
+
+  const {
+    data: chatsData,
+    error: chatsError,
+    isLoading: chatsLoading,
+  } = useSWR(chatsQuery, chatsFetcher, swrConfig);
+
+  // Accumulate chats
+  useEffect(() => {
+    if (chatsData?.data) {
+      if (chatsPage === 1) {
+        setAllChats(chatsData.data);
+      } else {
+        setAllChats((prev) => [...prev, ...chatsData.data]);
+      }
+    }
+  }, [chatsData, chatsPage]);
+
+  // Fetch messages with SWR
+  const messagesQuery = selectedChatId
+    ? buildMessagesQuery({
+        chatId: selectedChatId,
+        page: messagesPage,
+        limit: 20,
+      })
+    : null;
+
+  const {
+    data: messagesData,
+    error: messagesError,
+    isLoading: messagesLoading,
+  } = useSWR(messagesQuery, messagesFetcher, swrConfig);
+
+  // Fetch chat info separately
+  const chatInfoQuery = selectedChatId ? `/chat/${selectedChatId}` : null;
+  
+  const {
+    data: chatInfoData,
+    error: chatInfoError,
+    isLoading: chatInfoLoading,
+  } = useSWR(chatInfoQuery, chatInfoFetcher, swrConfig);
+
+  // Update chat info state
+  useEffect(() => {
+    if (chatInfoData) {
+      setChatInfo(chatInfoData);
+    }
+  }, [chatInfoData]);
+
+  // Load messages into WebSocket context
+  useEffect(() => {
+    if (messagesData?.data && selectedChatId) {
+      const reversedMessages = [...messagesData.data].reverse();
+      if (messagesPage === 1) {
+        setAllMessages(reversedMessages);
+        setChatMessages(selectedChatId, reversedMessages);
+        setActiveChat(selectedChatId, reversedMessages);
+        markAllRead(selectedChatId);
+      } else {
+        setAllMessages((prev) => {
+          const newMessages = [...reversedMessages, ...prev];
+          setChatMessages(selectedChatId, newMessages);
+          return newMessages;
+        });
+      }
+    }
+  }, [
+    messagesData,
+    selectedChatId,
+    messagesPage,
+    setChatMessages,
+    setActiveChat,
+    markAllRead,
+  ]);
+
+  // Sync socket messages with local state
+  useEffect(() => {
+    if (selectedChatId && socketMessages.length > 0) {
+      setAllMessages(socketMessages);
+    }
+  }, [socketMessages, selectedChatId]);
+
+  // Reset messages when chat changes
+  useEffect(() => {
+    if (selectedChatId) {
+      setMessagesPage(1);
+      setAllMessages([]);
+    }
+  }, [selectedChatId]);
+
+  // Infinite scroll for chats
+  const { ref: chatsScrollRef, inView: chatsInView } = useInView({
+    threshold: 0,
+  });
+
+  useEffect(() => {
+    if (chatsInView && chatsData?.meta?.hasNext && !chatsLoading) {
+      setChatsPage((prev) => prev + 1);
+    }
+  }, [chatsInView, chatsData?.meta?.hasNext, chatsLoading]);
+
+  // Infinite scroll for messages (scroll to top to load older messages)
+  const { ref: messagesScrollRef, inView: messagesInView } = useInView({
+    threshold: 0,
+  });
+
+  const prevScrollHeight = useRef(0);
+
+  useEffect(() => {
+    // Check if we can load more messages (checking hasNext or if current page is less than total pages)
+    const canLoadMore = messagesData?.meta?.hasNext || 
+      (messagesData?.meta?.page && messagesData.meta.totalPages 
+        ? messagesData.meta.page < messagesData.meta.totalPages 
+        : false);
+    
+    if (
+      messagesInView &&
+      canLoadMore &&
+      !messagesLoading &&
+      !isLoadingMoreMessages
+    ) {
+      if (messagesContainerRef.current) {
+        prevScrollHeight.current = messagesContainerRef.current.scrollHeight;
+      }
+      setIsLoadingMoreMessages(true);
+      setMessagesPage((prev) => prev + 1);
+    }
+  }, [
+    messagesInView,
+    messagesData?.meta?.hasNext,
+    messagesData?.meta?.page,
+    messagesData?.meta?.totalPages,
+    messagesLoading,
+    isLoadingMoreMessages,
+  ]);
+
+  // Adjust scroll position after older messages are loaded
+  useEffect(() => {
+    if (
+      messagesPage > 1 &&
+      messagesContainerRef.current &&
+      prevScrollHeight.current > 0
+    ) {
+      const newScrollHeight = messagesContainerRef.current.scrollHeight;
+      messagesContainerRef.current.scrollTop =
+        newScrollHeight - prevScrollHeight.current;
+      prevScrollHeight.current = 0;
+      setIsLoadingMoreMessages(false);
+    }
+  }, [allMessages.length, messagesPage]);
+
+  // Scroll to bottom when new messages are added (only for first page)
+  useEffect(() => {
+    if (
+      messagesPage === 1 &&
+      allMessages.length > 0 &&
+      messagesEndRef.current
+    ) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [allMessages.length, messagesPage]);
+  
+
+  // Transform chats to UI format
+  const transformedChats = useMemo(() => {
+    return allChats.map((chat: Chat) => {
+      // Find user member by checking if member user_id !== current user id
+      const userMember = chat.members.find(
+        (m) => m.user?.id !== user?.id
+      );
+      const userName = userMember
+        ? `${userMember.user?.first_name || ""} ${userMember.user?.last_name || ""}`.trim() ||
+          userMember.user?.username ||
+          "Unknown"
+        : "Unknown";
+
+      const lastMessageContent =
+        chat.lastMessage?.type === "IMAGE"
+          ? "Image"
+          : chat.lastMessage?.content || "No messages";
+
+      return {
+        id: chat.id,
+        userName,
+        timeAgo: formatTimeAgo(chat.lastMessage?.created_at || chat.updated_at),
+        subject: chat.name || "Support Chat",
+        preview: lastMessageContent,
+        selected: selectedChatId === chat.id,
+        // priority: commented out as not in API response yet
+      };
+    });
+  }, [allChats, selectedChatId, user?.id]);
+
+  // Transform messages to UI format
+  const transformedMessages = useMemo(() => {
+    if (!chatInfo) return [];
+
+    const members = chatInfo.members || [];
+
+    return allMessages.map((message: Message) => {
+      const sender = message.sender;
+      // Check if sender id matches current user id to determine if it's an admin message
+      const isAdmin = sender?.id === user?.id;
+
+      // Find sender in members array by id to get their picture
+      const memberFromArray = members.find(
+        (member) => member.user?.id === sender?.id
+      );
+
+      const senderName =
+        sender?.name ||
+        `${sender?.first_name || ""} ${sender?.last_name || ""}`.trim() ||
+        sender?.username ||
+        "Unknown";
+      const senderInitials = getInitials(
+        sender?.first_name,
+        sender?.last_name,
+        sender?.name
+      );
+      // Use picture from members array if available, otherwise fall back to sender's picture
+      const senderPicture = memberFromArray?.user?.picture || sender?.picture;
+
+      const messageDate = new Date(message.created_at);
+      const time = format(messageDate, "h:mm a");
+
+      return {
+        id: message.id,
+        sender: isAdmin ? "admin" : "user",
+        senderName,
+        senderInitials,
+        senderPicture,
+        time,
+        content: message.content,
+        imageUrls: message.imageUrls || message.data?.imageUrls || null,
+        type: message.type,
+      };
+    });
+  }, [allMessages, chatInfo, user?.id]);
+
+  const handleChatClick = (chatId: string) => {
+    setSelectedChatId(chatId);
+    setMessagesPage(1);
+    setAllMessages([]);
+  };
+
+  // Check for chatId in URL params and select chat if present
+  useEffect(() => {
+    const chatIdFromUrl = searchParams.get('chatId');
+    console.log("chatIdFromUrl", chatIdFromUrl);
+    if (chatIdFromUrl && chatIdFromUrl !== selectedChatId) {
+      setTimeout(() => {
+        handleChatClick(chatIdFromUrl);
+      }, 1000);
+    }
+  }, [searchParams, selectedChatId]);
+
+  const handleSendMessage = async () => {
+    console.log("handleSendMessage", selectedChatId, messageInput.trim());
+    if (!selectedChatId || !messageInput.trim()) return;
+
+    const success = await sendSocketMessage(
+      selectedChatId,
+      messageInput.trim()
+    );
+    if (success) {
+      setMessageInput("");
+    } else {
+      toast.error("Error", {
+        description: "Failed to send message. Please try again.",
+      });
+    }
+  };
+
+  const handleQuickReply = async (replyText: string) => {
+    if (!selectedChatId) {
+      toast.error("Error", {
+        description: "Please select a chat first.",
+      });
+      return;
+    }
+
+    const success = await sendSocketMessage(selectedChatId, replyText);
+    if (success) {
+      toast.success("Success", {
+        description: "Quick reply sent successfully",
+      });
+    } else {
+      toast.error("Error", {
+        description: "Failed to send quick reply. Please try again.",
+      });
+    }
+  };
+
+  const handleSendEmail = () => {
+    const userEmail = selectedChatUser?.email;
+    if (!userEmail) {
+      toast.error("Error", {
+        description: "User email not available.",
+      });
+      return;
+    }
+
+    // Open default mail app with the user's email
+    window.location.href = `mailto:${userEmail}`;
+  };
+
+  // Handle suspend account button click
+  const handleSuspendAccountClick = () => {
+    if (!selectedChatUser?.id) {
+      toast.error("Error", {
+        description: "User ID is missing",
+      });
+      return;
+    }
+    setSuspendModalOpen(true);
+  };
+
+  // Handle suspend account confirmation
+  // const handleSuspendAccount = async () => {
+  //   if (!selectedChatUser?.id) {
+  //     toast.error("Error", {
+  //       description: "User ID is missing",
+  //     });
+  //     return;
+  //   }
+
+  //   setIsSuspendingUser(true);
+  //   try {
+  //     await suspendUser(selectedChatUser.id);
+  //     toast.success("Success", {
+  //       description: "User account has been suspended successfully",
+  //     });
+  //     setSuspendModalOpen(false);
+  //   } catch (error) {
+  //     console.error("Error suspending user:", error);
+  //     toast.error("Error", {
+  //       description: "Failed to suspend user account. Please try again.",
+  //     });
+  //   } finally {
+  //     setIsSuspendingUser(false);
+  //   }
+  // };
+
+  // Handle emoji selection
+  const handleEmojiClick = (emojiData: EmojiClickData) => {
+    setMessageInput((prev) => prev + emojiData.emoji);
+    setShowEmojiPicker(false);
+  };
+
+  // Handle clicking outside emoji picker to close it
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        showEmojiPicker &&
+        emojiPickerRef.current &&
+        emojiButtonRef.current &&
+        !emojiPickerRef.current.contains(event.target as Node) &&
+        !emojiButtonRef.current.contains(event.target as Node)
+      ) {
+        setShowEmojiPicker(false);
+      }
+    };
+
+    if (showEmojiPicker) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showEmojiPicker]);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !selectedChatId) return;
+
+    const imageFiles = Array.from(files).filter((file) =>
+      file.type.startsWith("image/")
+    );
+
+    if (imageFiles.length === 0) {
+      toast.error("Error", {
+        description: "Please select image files only.",
+      });
+      return;
+    }
+
+    try {
+      const imageUris: string[] = [];
+      const imageData: string[] = [];
+
+      for (const file of imageFiles) {
+        const uri = URL.createObjectURL(file);
+        imageUris.push(uri);
+
+        const reader = new FileReader();
+        const base64 = await new Promise<string>((resolve, reject) => {
+          reader.onloadend = () => {
+            const result = reader.result as string;
+            const base64Data = result.includes(",")
+              ? result.split(",")[1]
+              : result;
+            resolve(base64Data);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        imageData.push(base64);
+      }
+
+      const success = await sendSocketImage(
+        selectedChatId,
+        imageUris,
+        imageData
+      );
+      if (success) {
+        toast.success("Success", {
+          description: "Images sent successfully",
+        });
+      } else {
+        toast.error("Error", {
+          description: "Failed to send images. Please try again.",
+        });
+      }
+    } catch (error) {
+      console.error("Error processing images:", error);
+      toast.error("Error", {
+        description: "Failed to process images. Please try again.",
+      });
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const selectedChat = useMemo(() => {
+    if (!selectedChatId || !chatInfo) return null;
+    return allChats.find((c) => c.id === selectedChatId);
+  }, [selectedChatId, allChats, chatInfo]);
+
+  const selectedChatUser = useMemo(() => {
+    if (!selectedChat || !chatInfo) return null;
+    // Find user member by checking if member user_id !== current user id
+    return chatInfo.members.find((m) => m.user?.id !== user?.id)?.user || null;
+  }, [selectedChat, chatInfo, user?.id]);
+
+  // const getPriorityBadgeVariant = (priority?: string) => {
+  //   switch (priority) {
+  //     case "URGENT":
+  //       return "destructive";
+  //     case "HIGH":
+  //       return "outline";
+  //     case "DISPUTE":
+  //       return "secondary";
+  //     default:
+  //       return "default";
+  //   }
+  // };
+
+  // const getPriorityBadgeClassName = (priority?: string) => {
+  //   switch (priority) {
+  //     case "URGENT":
+  //       return styles.badgeUrgent;
+  //     case "HIGH":
+  //       return styles.badgeHigh;
+  //     case "DISPUTE":
+  //       return styles.badgeDispute;
+  //     default:
+  //       return "";
+  //   }
+  // };
+
+  const totalChats = chatsData?.meta?.total || 0;
+
+  return (
+    <div className={styles.container}>
+      {/* Header */}
+      <div className={styles.header}>
+        <div className={styles.headerLeft}>
+          <h1 className={styles.title}>💬 Support Chat</h1>
+          <p className={styles.subtitle}>
+            Provide real-time support to users • {totalChats} total chats
+          </p>
+        </div>
+        <div className={styles.headerRight}>
+          <div className={styles.headerActions}>
+            {/* <Button variant="outline" size="default">
+              📋 Canned Responses
+            </Button> */}
+            <Button variant="outline" size="default" onClick={() => router.push("/admin")}>
+              📊 Chat Analytics
+            </Button>
+            <Button variant="outline" size="default">
+              ⚙️ Settings
+            </Button>
+            <Button
+              variant={connected ? "default" : "outline"}
+              size="default"
+              className={connected ? styles.onlineButton : ""}
+              disabled
+            >
+              {connected ? "🟢 Online" : "🔴 Offline"}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* KPIs */}
+      <div className={styles.kpis}>
+        <div className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Avg Response Time</p>
+          <div className={styles.kpiValueRow}>
+            <p className={styles.kpiValue}>-</p>
+            <span className={`${styles.kpiChange} ${styles.positive}`}>
+              ↓ -
+            </span>
+          </div>
+        </div>
+        <div className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Resolved Today</p>
+          <div className={styles.kpiValueRow}>
+            <p className={styles.kpiValue}>-</p>
+            <span className={`${styles.kpiChange} ${styles.positive}`}>
+              ↑ -
+            </span>
+          </div>
+        </div>
+        <div className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Satisfaction Rate</p>
+          <div className={styles.kpiValueRow}>
+            <p className={styles.kpiValue}> - ⭐</p>
+            <span className={styles.kpiSubtext}>Base on 896 ratings</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content - Three Column Layout */}
+      <div className={styles.mainContent}>
+        {/* Left Panel - Support Tickets */}
+        <div className={styles.ticketsPanel}>
+          <div className={styles.ticketsHeader}>
+            <div className={styles.ticketsHeaderTop}>
+              <h2 className={styles.panelTitle}>Support Tickets</h2>
+              <Badge variant="secondary" className={styles.openBadge}>
+                {totalChats} Open
+              </Badge>
+            </div>
+            <div className={styles.searchBar}>
+              <FiSearch className={styles.searchIcon} />
+              <input
+                type="text"
+                placeholder="Search tickets by user or subject..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={styles.searchInput}
+              />
+            </div>
+          </div>
+          <div className={styles.ticketsList}>
+            {chatsLoading && chatsPage === 1 ? (
+              <div className={styles.loadingState}>Loading chats...</div>
+            ) : chatsError ? (
+              <div className={styles.errorState}>Error loading chats</div>
+            ) : transformedChats.length === 0 ? (
+              <div className={styles.emptyState}>No chats found</div>
+            ) : (
+              <>
+                {transformedChats.map((chat) => (
+                  <div
+                    key={chat.id}
+                    className={`${styles.ticketItem} ${
+                      chat.selected ? styles.ticketSelected : ""
+                    }`}
+                    onClick={() => handleChatClick(chat.id)}
+                  >
+                    <div className={styles.ticketHeader}>
+                      <span className={styles.ticketUserName}>
+                        {chat.userName}
+                      </span>
+                      <span className={styles.ticketTime}>{chat.timeAgo}</span>
+                    </div>
+                    <div className={styles.ticketSubjectRow}>
+                      <span className={styles.ticketSubject}>
+                        {chat.subject}
+                      </span>
+                      {/* Priority badge commented out - not in API response yet */}
+                      {/* {chat.priority && (
+                        <Badge
+                          variant={getPriorityBadgeVariant(chat.priority)}
+                          className={getPriorityBadgeClassName(chat.priority)}
+                        >
+                          {chat.priority}
+                        </Badge>
+                      )} */}
+                    </div>
+                    <p className={styles.ticketPreview}>{chat.preview}</p>
+                  </div>
+                ))}
+                {/* Infinite scroll trigger */}
+                {chatsData?.meta?.hasNext && (
+                  <div ref={chatsScrollRef} style={{ height: "20px" }} />
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Center Panel - Chat Conversation */}
+        <div className={styles.chatPanel}>
+          {selectedChatId && selectedChatUser ? (
+            <>
+              <div className={styles.chatHeader}>
+                <div className={styles.chatHeaderLeft}>
+                  <div className={styles.chatUserInfo}>
+                    <h3 className={styles.chatUserName}>
+                      {selectedChatUser.username ||
+                        `${selectedChatUser.first_name || ""} ${
+                          selectedChatUser.last_name || ""
+                        }`.trim() ||
+                        "Unknown User"}
+                    </h3>
+                    <div className={styles.chatMeta}>
+                      <span>User ID: {selectedChatUser.id}</span>
+                      <span>•</span>
+                      <span>
+                        Opened{" "}
+                        {formatTimeAgo(
+                          chatInfo?.created_at || null
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.chatActions}>
+                  <Button variant="outline" size="sm">
+                    <FiPaperclip />
+                    Attach File
+                  </Button>
+                  <Button variant="outline" size="sm">
+                    <FiLink />
+                    Share Link
+                  </Button>
+                  <Button variant="outline" size="sm">
+                    <FiFileText />
+                    Add Note
+                  </Button>
+                  <Button variant="outline" size="sm">
+                    <FiTag />
+                    Add Tag
+                  </Button>
+                </div>
+              </div>
+              <div
+                className={styles.messagesContainer}
+                ref={messagesContainerRef}
+              >
+                {/* Infinite scroll trigger at top for older messages */}
+                {(messagesData?.meta?.hasNext || (messagesData?.meta?.page && messagesData.meta.totalPages && messagesData.meta.page < messagesData.meta.totalPages)) && (
+                  <div ref={messagesScrollRef} style={{ height: "20px" }} />
+                )}
+
+                {messagesLoading && messagesPage === 1 ? (
+                  <div className={styles.loadingState}>Loading messages...</div>
+                ) : messagesError ? (
+                  <div className={styles.errorState}>
+                    Error loading messages
+                  </div>
+                ) : transformedMessages.length === 0 ? (
+                  <div className={styles.emptyState}>No messages yet</div>
+                ) : (
+                  <>
+                    {transformedMessages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`${styles.message} ${
+                          message.sender === "admin"
+                            ? styles.messageAdmin
+                            : styles.messageUser
+                        }`}
+                      >
+                        {message.senderPicture ? (
+                          <div className={styles.messageAvatarImage}>
+                            <Image
+                              src={message.senderPicture}
+                              alt={message.senderName}
+                              width={40}
+                              height={40}
+                              className={styles.avatarImage}
+                            />
+                          </div>
+                        ) : (
+                          <div className={styles.messageAvatar}>
+                            {message.senderInitials}
+                          </div>
+                        )}
+                        <div className={styles.messageContent}>
+                          <div
+                            className={`${styles.messageHeader} ${
+                              message.sender === "admin"
+                                ? styles.messageHeaderAdmin
+                                : ""
+                            }`}
+                          >
+                            <span className={styles.messageSender}>
+                              {message.senderName}
+                            </span>
+                            <span className={styles.messageTime}>
+                              {message.time}
+                            </span>
+                          </div>
+                          <div className={styles.messageBubble}>
+                            {/* {message.type === "IMAGE" && message.imageUrls ? (
+                              <div className={styles.imageMessageContainer}>
+                                {message.imageUrls.map((url, index) => (
+                                  <Image
+                                    key={index}
+                                    src={url}
+                                    alt={`Image ${index + 1}`}
+                                    width={200}
+                                    height={200}
+                                    className={styles.messageImage}
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <p>{message.content || "No content"}</p>
+                            )} */}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <div ref={messagesEndRef} />
+                  </>
+                )}
+              </div>
+              <div className={styles.messageInputContainer}>
+                <div className={styles.messageInputActions}>
+                  <div style={{ position: "relative" }}>
+                    <button
+                      ref={emojiButtonRef}
+                      className={styles.inputActionButton}
+                      onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    >
+                      <HiOutlineEmojiHappy />
+                    </button>
+                    {showEmojiPicker && (
+                      <div
+                        ref={emojiPickerRef}
+                        style={{
+                          position: "absolute",
+                          bottom: "100%",
+                          left: 0,
+                          marginBottom: "8px",
+                          zIndex: 1000,
+                        }}
+                      >
+                        <EmojiPicker
+                          onEmojiClick={handleEmojiClick}
+                          width={350}
+                          height={400}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    className={styles.inputActionButton}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <FiPaperclip />
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={handleFileSelect}
+                  />
+                  <button className={styles.inputActionButton} onClick={() => fileInputRef.current?.click()}>
+                    <FiFileText />
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Type your message here..."
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter") {
+                      handleSendMessage();
+                    }
+                  }}
+                  className={styles.messageInput}
+                />
+                <Button
+                  variant="default"
+                  size="default"
+                  className={styles.sendButton}
+                  onClick={handleSendMessage}
+                  disabled={!messageInput.trim()}
+                >
+                  <FiSend />
+                  Send
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className={styles.noSelection}>
+              <p>Select a chat to view messages</p>
+            </div>
+          )}
+        </div>
+
+        {/* Right Panel - User Info & Details */}
+        <div className={styles.detailsPanel}>
+          {selectedChatUser ? (
+            <>
+              {/* User Information */}
+              <div className={styles.section}>
+                <h3 className={styles.sectionTitle}>User Information</h3>
+                <div className={styles.userInfoGrid}>
+                  <div className={styles.infoRow}>
+                    <span className={styles.infoLabel}>NAME:</span>
+                    <div className={styles.infoValueRow}>
+                      <span className={styles.infoValue}>
+                        {selectedChatUser.username ||
+                          `${selectedChatUser.first_name || ""} ${
+                            selectedChatUser.last_name || ""
+                          }`.trim() ||
+                          "Unknown"}
+                      </span>
+                      {/* Verified status would need to come from API */}
+                    </div>
+                  </div>
+                  <div className={styles.infoRow}>
+                    <span className={styles.infoLabel}>USER ID:</span>
+                    <span className={styles.infoValue}>
+                      {selectedChatUser.id}
+                    </span>
+                  </div>
+                  <div className={styles.infoRow}>
+                    <span className={styles.infoLabel}>EMAIL:</span>
+                    <span className={styles.infoValue}>
+                      {selectedChatUser?.email || "N/A"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className={styles.section}>
+                <h3 className={styles.sectionTitle}>Quick Actions</h3>
+                <div className={styles.quickActions}>
+                  <Button
+                    variant="blue"
+                    size="lg"
+                    className={styles.actionButton}
+                  >
+                    Mark as resolved
+                  </Button>
+                  {/* <Button
+                    variant="outline"
+                    size="lg"
+                    className={styles.actionButton}
+                  >
+                    📋 View Order Details
+                  </Button> */}
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className={styles.actionButton}
+                    onClick={() => {
+                      if (selectedChatUser?.id) {
+                        router.push(`/admin/users/${selectedChatUser.id}`);
+                      }
+                    }}
+                  >
+                    👤 View User Profile
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className={styles.actionButton}
+                    onClick={handleSendEmail}
+                  >
+                    📧 Send Email
+                  </Button>
+                  <Button
+                    variant="red"
+                    size="lg"
+                    className={styles.actionButton}
+                    onClick={handleSuspendAccountClick}
+                    disabled={isSuspendingUser}
+                  >
+                    {isSuspendingUser ? "Suspending..." : "🚫 Close & Block"}
+                  </Button>
+                </div>
+              </div>
+              {/* Quick Replies */}
+              <div className={styles.section}>
+                <h3 className={styles.sectionTitle}>Quick Replies</h3>
+                <div className={styles.quickReplies}>
+                  {quickReplies.map((reply, index) => (
+                    <div
+                      key={index}
+                      className={styles.quickReplyItem}
+                      onClick={() => handleQuickReply(reply.text)}
+                    >
+                      <p className={styles.quickReplyCategory}>
+                        {reply.category}
+                      </p>
+                      <p className={styles.quickReplyText}>{reply.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className={styles.noSelection}>
+              <p>Select a chat to view user information</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Suspend Account Confirmation Modal */}
+      {/* <ConfirmationModal
+        isOpen={suspendModalOpen}
+        onClose={() => setSuspendModalOpen(false)}
+        onConfirm={handleSuspendAccount}
+        title="Block Account"
+        description="Are you sure you want to block this user's account? This action will prevent them from accessing the platform."
+        variant="destructive"
+        confirmText="Block Account"
+        cancelText="Cancel"
+      /> */}
+    </div>
+  );
+}

@@ -1,0 +1,174 @@
+import { apiClient } from './client'
+
+// Existing Message and Sender interfaces
+export interface Message {
+    chat_id: string
+    content: string
+    created_at: string
+    data: any
+    exchange_id: any
+    id: string
+    is_read: boolean
+    sender: Sender
+    sender_id: string
+    type: string
+    updated_at: string
+  imageUrls?: string[]
+  }
+
+  export interface Sender {
+    first_name: string
+    id: string
+    last_name: string
+    username: string
+  name?: string
+  email?: string
+  picture?: string
+}
+
+// Chat Member interfaces
+export interface ChatMember {
+  id: string
+  chat_id: string
+  user_id: string
+  createdAt: string
+  updatedAt: string
+  joinedAt: string
+  user: {
+    id: string
+    username: string
+    first_name: string
+    last_name: string
+    is_online?: boolean
+    email?: string
+    picture?: string
+  }
+  is_online: boolean
+}
+
+// Chat interfaces
+export interface Chat {
+  id: string
+  name: string
+  created_at: string
+  updated_at: string
+  request_id: string | null
+  exchange_id: string
+  members: ChatMember[]
+  exchange: any
+  request: any
+  _count: {
+    chatMessages: number
+  }
+  lastMessage: {
+    id: string
+    chat_id: string
+    sender_id: string
+    content: string
+    type: string
+    is_read: boolean
+    created_at: string
+    updated_at: string
+    data: any
+    exchange_id: string | null
+    sender: Sender
+  } | null
+}
+
+// Chats Response
+export interface ChatsResponse {
+  data: Chat[]
+  meta: {
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+    hasNext: boolean
+  }
+}
+
+// Messages Response
+export interface MessagesResponse {
+  data: Message[]
+  meta: {
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+    hasNext: boolean
+    hasPrev?: boolean
+  }
+  chat: {
+    id: string
+    name: string
+    created_at: string
+    updated_at: string
+    request_id: string | null
+    exchange_id: string
+    members: ChatMember[]
+    exchange: any
+    request: any
+  }
+}
+
+// Chat Info Response
+export interface ChatInfoResponse {
+  id: string
+  name: string
+  created_at: string
+  updated_at: string
+  request_id: string | null
+  exchange_id: string
+  members: ChatMember[]
+  exchange: any
+  request: any
+}
+
+// Query parameters for chats
+export interface ChatsQueryParams {
+  page?: number
+  limit?: number
+  search?: string
+}
+
+// Query parameters for messages
+export interface MessagesQueryParams {
+  chatId: string
+  page?: number
+  limit?: number
+}
+
+// Build query string for chats
+export function buildChatsQuery(params: ChatsQueryParams): string {
+  const queryParams = new URLSearchParams()
+  if (params.page) queryParams.append('page', params.page.toString())
+  if (params.limit) queryParams.append('limit', params.limit.toString())
+  if (params.search) queryParams.append('search', params.search)
+  return `/chat?${queryParams.toString()}`
+}
+
+// Build query string for messages
+export function buildMessagesQuery(params: MessagesQueryParams): string {
+  const queryParams = new URLSearchParams()
+  if (params.page) queryParams.append('page', params.page.toString())
+  if (params.limit) queryParams.append('limit', params.limit.toString())
+  return `/chat/${params.chatId}/messages?${queryParams.toString()}`
+}
+
+// Fetcher function for chats
+export const chatsFetcher = async (url: string): Promise<ChatsResponse> => {
+  const response = await apiClient.get<ChatsResponse>(url)
+  return response.data
+}
+
+// Fetcher function for messages
+export const messagesFetcher = async (url: string): Promise<MessagesResponse> => {
+  const response = await apiClient.get<MessagesResponse>(url)
+  return response.data
+}
+
+// Fetcher function for chat info
+export const chatInfoFetcher = async (url: string): Promise<ChatInfoResponse> => {
+  const response = await apiClient.get<ChatInfoResponse>(url)
+  return response.data
+}

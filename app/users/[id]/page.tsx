@@ -330,12 +330,12 @@ export default function UserDetailPage() {
             >
               ← Back to Users
             </button>
-            <button
+            {/* <button
               onClick={handleExport}
               className="px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             >
               Export Data
-            </button>
+            </button> */}
             {isWalletLocked ? (
               <button
                 onClick={handleUnfreezeClick}
@@ -834,12 +834,29 @@ export default function UserDetailPage() {
                 Freeze Account
               </button>
               )}
+              {isWalletLocked ? (
+                <button
+                  onClick={handleUnfreezeClick}
+                  disabled={isProcessing}
+                  className="w-full px-4 py-2 bg-[#10B981] text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                   Ban User
+                </button>
+              ) : (
               <button
+                  onClick={handleFreezeClick}
+                  disabled={isProcessing}
+                  className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                 Unban User
+              </button>
+              )}
+              {/* <button
                 onClick={handleBan}
                 className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left"
               >
                 Ban User
-              </button>
+              </button> */}
             </div>
           </div>
         </div>
