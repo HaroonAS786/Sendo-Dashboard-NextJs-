@@ -307,7 +307,7 @@ export default function SettingsPage() {
 
       {/* Tab Content */}
       <div>
-        {activeTab === 'trading' && <TradingFeesTab settings={settings} onUpdate={handleUpdate} />}
+        {activeTab === 'trading' && <TradingFeesTab />}
         {activeTab === 'aml' && <AMLComplianceTab settings={settings} onUpdate={handleUpdate} />}
         {activeTab === 'payment' && (
           <PaymentMethodsTab
@@ -321,7 +321,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Footer Actions */}
-      <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-gray-200">
+      {/* <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-gray-200">
         <button
           onClick={handleDiscard}
           className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors"
@@ -334,7 +334,7 @@ export default function SettingsPage() {
         >
           Save All Settings
         </button>
-      </div>
+      </div> */}
 
       {/* Add Payment Method Modal */}
       <AddPaymentMethodModal

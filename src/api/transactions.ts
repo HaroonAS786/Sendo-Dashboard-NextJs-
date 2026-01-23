@@ -180,3 +180,68 @@ export const transactionTimelineFetcher = async (url: string): Promise<Transacti
   const response = await apiClient.get<TransactionTimelineResponse>(url)
   return response.data
 }
+
+// Transaction Action Types
+export interface ReleaseEscrowRequest {
+  reason: string
+  notes: string
+}
+
+export interface ReleaseEscrowResponse {
+  success: boolean
+  message?: string
+}
+
+export interface CancelTradeRequest {
+  reason: string
+  notes: string
+}
+
+export interface CancelTradeResponse {
+  success: boolean
+  message?: string
+}
+
+export interface FreezeFundsRequest {
+  reason: string
+  notes: string
+}
+
+export interface FreezeFundsResponse {
+  success: boolean
+  message?: string
+}
+
+// Transaction Action API Functions
+export const releaseEscrow = async (
+  transactionId: string,
+  data: ReleaseEscrowRequest
+): Promise<ReleaseEscrowResponse> => {
+  const response = await apiClient.post<ReleaseEscrowResponse>(
+    `/admin/transactions/${transactionId}/release-escrow`,
+    data
+  )
+  return response.data
+}
+
+export const cancelTrade = async (
+  transactionId: string,
+  data: CancelTradeRequest
+): Promise<CancelTradeResponse> => {
+  const response = await apiClient.post<CancelTradeResponse>(
+    `/admin/transactions/${transactionId}/cancel-trade`,
+    data
+  )
+  return response.data
+}
+
+export const freezeFunds = async (
+  transactionId: string,
+  data: FreezeFundsRequest
+): Promise<FreezeFundsResponse> => {
+  const response = await apiClient.post<FreezeFundsResponse>(
+    `/admin/transactions/${transactionId}/freeze-funds`,
+    data
+  )
+  return response.data
+}
