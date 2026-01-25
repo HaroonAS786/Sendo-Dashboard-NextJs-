@@ -260,7 +260,7 @@ export default function SettingsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold text-gray-900">System Settings</h1>
-        <div className="flex gap-3">
+        {/* <div className="flex gap-3">
           <button
             onClick={handleReset}
             className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors"
@@ -273,7 +273,7 @@ export default function SettingsPage() {
           >
             Save All Changes
           </button>
-        </div>
+        </div> */}
       </div>
 
       {/* Warning Banner */}
@@ -308,7 +308,7 @@ export default function SettingsPage() {
       {/* Tab Content */}
       <div>
         {activeTab === 'trading' && <TradingFeesTab />}
-        {activeTab === 'aml' && <AMLComplianceTab settings={settings} onUpdate={handleUpdate} />}
+        {activeTab === 'aml' && <AMLComplianceTab />}
         {activeTab === 'payment' && (
           <PaymentMethodsTab
             instantMethods={paymentMethods.instant}
@@ -317,7 +317,7 @@ export default function SettingsPage() {
             onAddMethod={(type) => handleAddPaymentMethod(type)}
           />
         )}
-        {activeTab === 'notifications' && <NotificationsTab settings={settings} onUpdate={handleUpdate} />}
+        {activeTab === 'notifications' && <NotificationsTab />}
       </div>
 
       {/* Footer Actions */}

@@ -72,6 +72,35 @@ export interface UpdateExchangeRateRequest {
   rate: number
 }
 
+// AML Compliance Types
+export interface AMLLimitTier {
+  daily: number
+  monthly: number
+  yearly: number
+}
+
+export interface AMLLimits {
+  standard_user: AMLLimitTier
+  verified_business: AMLLimitTier
+  premium_trader: AMLLimitTier
+}
+
+export interface AMLComplianceSettings {
+  require_kyc_trading: boolean
+  require_kyc_deposits: boolean
+  require_kyc_withdrawals: boolean
+  auto_reject_suspicious_docs: boolean
+  aml_limits: AMLLimits
+  rapid_deposit_alert: number
+  rapid_withdrawal_alert: number
+  high_cancellation_rate: number
+  multiple_account_detection: boolean
+  unusual_trade_volume: number
+  auto_generate_monthly_reports: boolean
+  transaction_threshold_reporting: number
+  suspicious_activity_email_alerts: boolean
+}
+
 // API Functions
 export const getTradingFeesSettings = async (): Promise<TradingFeesSettings> => {
   const response = await apiClient.get<TradingFeesSettings>('/admin/settings/trading-fees')
@@ -100,5 +129,60 @@ export const updateExchangeRate = async (
     `/admin/settings/exchange-rates/${encodedPair}`,
     data
   )
+  return response.data
+}
+
+export const getAMLComplianceSettings = async (): Promise<AMLComplianceSettings> => {
+  const response = await apiClient.get<AMLComplianceSettings>('/admin/settings/aml-compliance')
+  return response.data
+}
+
+export const updateAMLComplianceSettings = async (
+  data: AMLComplianceSettings
+): Promise<AMLComplianceSettings> => {
+  const response = await apiClient.patch<AMLComplianceSettings>('/admin/settings/aml-compliance', data)
+  return response.data
+}
+
+// Notifications Types
+export interface NotificationConfig {
+  notification_key: string
+  category: 'ADMIN_ALERT' | 'USER_NOTIFICATION'
+  label: string
+  description: string
+  email_enabled: boolean
+  in_app_enabled: boolean
+}
+
+export interface NotificationsSettings {
+  admin_alerts: NotificationConfig[]
+  user_notifications: NotificationConfig[]
+  admin_email_recipients: string[]
+  from_email: string
+  from_name: string
+  trade_warning_threshold: number
+  dispute_urgency_alert: number
+  daily_summary_report: boolean
+}
+
+export interface UpdateNotificationsRequest {
+  notifications: NotificationConfig[]
+  admin_email_recipients: string[]
+  from_email: string
+  from_name: string
+  trade_warning_threshold: number
+  dispute_urgency_alert: number
+  daily_summary_report: boolean
+}
+
+export const getNotificationsSettings = async (): Promise<NotificationsSettings> => {
+  const response = await apiClient.get<NotificationsSettings>('/admin/settings/notifications')
+  return response.data
+}
+
+export const updateNotificationsSettings = async (
+  data: UpdateNotificationsRequest
+): Promise<NotificationsSettings> => {
+  const response = await apiClient.patch<NotificationsSettings>('/admin/settings/notifications', data)
   return response.data
 }
