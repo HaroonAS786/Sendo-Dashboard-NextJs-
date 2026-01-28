@@ -1,14 +1,18 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import useSWR from 'swr'
 import TransactionInfo from '@/components/transactions/TransactionInfo'
 import Participants from '@/components/transactions/Participants'
 import TransactionTimeline from '@/components/transactions/TransactionTimeline'
+import TransactionActionModal from '@/components/ui/transaction-action-modal'
 import {
   transactionDetailFetcher,
   transactionTimelineFetcher,
+  releaseEscrow,
+  cancelTrade,
+  freezeFunds,
   type TransactionDetail,
   type TransactionTimelineResponse,
 } from '@/src/api/transactions'
@@ -98,11 +102,19 @@ export default function TransactionDetailPage() {
   const params = useParams()
   const transactionId = params.id as string
 
+  // Modal states
+  const [releaseEscrowModalOpen, setReleaseEscrowModalOpen] = useState(false)
+  const [cancelTradeModalOpen, setCancelTradeModalOpen] = useState(false)
+  const [freezeFundsModalOpen, setFreezeFundsModalOpen] = useState(false)
+  const [isReleasingEscrow, setIsReleasingEscrow] = useState(false)
+  const [isCancelingTrade, setIsCancelingTrade] = useState(false)
+  const [isFreezingFunds, setIsFreezingFunds] = useState(false)
+
   // Fetch transaction details
   const {
     data: transactionDetail,
     error: detailError,
-    isLoading: detailLoading,
+    isLoading: detailLoading, mutate: mutateTransactionDetail
   } = useSWR(
     transactionId ? `/admin/transactions/${transactionId}` : null,
     transactionDetailFetcher,
@@ -248,15 +260,81 @@ export default function TransactionDetailPage() {
   }
 
   const handleReleaseEscrow = () => {
-    toast.info('Release escrow functionality coming soon')
+    setReleaseEscrowModalOpen(true)
   }
 
   const handleCancelTrade = () => {
-    toast.info('Cancel trade functionality coming soon')
+    setCancelTradeModalOpen(true)
   }
 
   const handleFreezeFunds = () => {
-    toast.info('Freeze funds functionality coming soon')
+    setFreezeFundsModalOpen(true)
+  }
+
+  const handleReleaseEscrowSubmit = async (data: { reason: string; notes: string }) => {
+    if (!transactionId) {
+      toast.error('Transaction ID is missing')
+      return
+    }
+
+    setIsReleasingEscrow(true)
+    try {
+      await releaseEscrow(transactionId, data)
+      toast.success('Escrow released successfully')
+      setReleaseEscrowModalOpen(false)
+      // Optionally refresh the transaction data
+      mutateTransactionDetail()
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to release escrow'
+      toast.error(errorMessage)
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsReleasingEscrow(false)
+    }
+  }
+
+  const handleCancelTradeSubmit = async (data: { reason: string; notes: string }) => {
+    if (!transactionId) {
+      toast.error('Transaction ID is missing')
+      return
+    }
+
+    setIsCancelingTrade(true)
+    try {
+      await cancelTrade(transactionId, data)
+      toast.success('Trade cancelled successfully')
+      setCancelTradeModalOpen(false)
+      // Optionally refresh the transaction data
+      mutateTransactionDetail()
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to cancel trade'
+      toast.error(errorMessage)
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsCancelingTrade(false)
+    }
+  }
+
+  const handleFreezeFundsSubmit = async (data: { reason: string; notes: string }) => {
+    if (!transactionId) {
+      toast.error('Transaction ID is missing')
+      return
+    }
+
+    setIsFreezingFunds(true)
+    try {
+      await freezeFunds(transactionId, data)
+      toast.success('Funds frozen successfully')
+      setFreezeFundsModalOpen(false)
+      // Optionally refresh the transaction data
+      mutateTransactionDetail()
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to freeze funds'
+      toast.error(errorMessage)
+      throw error // Re-throw to prevent modal from closing
+    } finally {
+      setIsFreezingFunds(false)
+    }
   }
 
   // Loading state
@@ -356,6 +434,40 @@ export default function TransactionDetailPage() {
           />
         </div>
       </div>
+
+      {/* Transaction Action Modals */}
+      <TransactionActionModal
+        isOpen={releaseEscrowModalOpen}
+        onClose={() => setReleaseEscrowModalOpen(false)}
+        onSubmit={handleReleaseEscrowSubmit}
+        title="Release Escrow"
+        description="Are you sure you want to release the escrow funds? This action cannot be undone."
+        confirmText="Release Escrow"
+        variant="default"
+        isLoading={isReleasingEscrow}
+      />
+
+      <TransactionActionModal
+        isOpen={cancelTradeModalOpen}
+        onClose={() => setCancelTradeModalOpen(false)}
+        onSubmit={handleCancelTradeSubmit}
+        title="Cancel Trade"
+        description="Are you sure you want to cancel this trade? This action cannot be undone."
+        confirmText="Cancel Trade"
+        variant="destructive"
+        isLoading={isCancelingTrade}
+      />
+
+      <TransactionActionModal
+        isOpen={freezeFundsModalOpen}
+        onClose={() => setFreezeFundsModalOpen(false)}
+        onSubmit={handleFreezeFundsSubmit}
+        title="Freeze Funds"
+        description="Are you sure you want to freeze the funds for this transaction? This action requires a valid reason."
+        confirmText="Freeze Funds"
+        variant="default"
+        isLoading={isFreezingFunds}
+      />
     </div>
   )
 }
