@@ -186,3 +186,88 @@ export const updateNotificationsSettings = async (
   const response = await apiClient.patch<NotificationsSettings>('/admin/settings/notifications', data)
   return response.data
 }
+
+// Payment Method Types
+export interface PaymentMethod {
+  id: string
+  method: string
+  name: string
+  enabled: boolean
+  category: 'INSTANT' | 'BANK_TRANSFER'
+  payment_time_minutes: number
+  required_field_type: string
+  custom_fields: any | null
+  min_trade_amount: number
+  max_trade_amount: number
+  trade_currency: string
+  min_trade_amount_xaf: number
+  max_trade_amount_xaf: number
+  supported_currencies: string[]
+  requires_kyc: boolean
+  kyc_verified_only: boolean
+  enable_fees: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface CreatePaymentMethodRequest {
+  method: string
+  name: string
+  category: 'INSTANT' | 'BANK_TRANSFER'
+  payment_time_minutes: number
+  required_field_type: string
+  custom_fields?: any
+  min_trade_amount: number
+  max_trade_amount: number
+  trade_currency: string
+  min_trade_amount_xaf: number
+  max_trade_amount_xaf: number
+  supported_currencies: string[]
+  requires_kyc: boolean
+  kyc_verified_only: boolean
+  enable_fees: boolean
+}
+
+export interface UpdatePaymentMethodRequest {
+  name?: string
+  enabled?: boolean
+  payment_time_minutes?: number
+  required_field_type?: string
+  custom_fields?: any
+  min_trade_amount?: number
+  max_trade_amount?: number
+  min_trade_amount_xaf?: number
+  max_trade_amount_xaf?: number
+  supported_currencies?: string[]
+  requires_kyc?: boolean
+  kyc_verified_only?: boolean
+  enable_fees?: boolean
+}
+
+// Payment Method API Functions
+export const getPaymentMethods = async (): Promise<PaymentMethod[]> => {
+  const response = await apiClient.get<PaymentMethod[]>('/admin/settings/payment-methods')
+  return response.data
+}
+
+export const createPaymentMethod = async (
+  data: CreatePaymentMethodRequest
+): Promise<PaymentMethod> => {
+  const response = await apiClient.post<PaymentMethod>('/admin/settings/payment-methods', data)
+  return response.data
+}
+
+export const updatePaymentMethod = async (
+  method: string,
+  data: UpdatePaymentMethodRequest
+): Promise<PaymentMethod> => {
+  const response = await apiClient.patch<PaymentMethod>(
+    `/admin/settings/payment-methods/${method}`,
+    data
+  )
+  return response.data
+}
+
+export const deletePaymentMethod = async (method: string): Promise<void> => {
+  await apiClient.delete(`/admin/settings/payment-methods/${method}`)
+}
