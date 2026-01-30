@@ -817,6 +817,12 @@ export default function UserDetailPage() {
               >
                 Send Warning Email
               </button>
+              <button
+                
+                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
+              >
+                Message User
+              </button>
               {isWalletLocked ? (
                 <button
                   onClick={handleUnfreezeClick}

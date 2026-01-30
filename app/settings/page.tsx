@@ -5,8 +5,9 @@ import TradingFeesTab from '@/components/settings/TradingFeesTab'
 import AMLComplianceTab from '@/components/settings/AMLComplianceTab'
 import PaymentMethodsTab from '@/components/settings/PaymentMethodsTab'
 import NotificationsTab from '@/components/settings/NotificationsTab'
+import CreateAdminTab from '@/components/settings/CreateAdminTab'
 
-type TabType = 'trading' | 'aml' | 'payment' | 'notifications'
+type TabType = 'trading' | 'aml' | 'payment' | 'notifications' | 'admins'
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>('trading')
@@ -17,6 +18,7 @@ export default function SettingsPage() {
     { id: 'aml' as TabType, label: 'AML & Compliance' },
     { id: 'payment' as TabType, label: 'Payment Methods' },
     { id: 'notifications' as TabType, label: 'Notifications' },
+    { id: 'admins' as TabType, label: 'Create Admin' },
   ]
 
   return (
@@ -75,6 +77,7 @@ export default function SettingsPage() {
         {activeTab === 'aml' && <AMLComplianceTab />}
         {activeTab === 'payment' && <PaymentMethodsTab />}
         {activeTab === 'notifications' && <NotificationsTab />}
+        {activeTab === 'admins' && <CreateAdminTab />}
       </div>
 
     </div>
