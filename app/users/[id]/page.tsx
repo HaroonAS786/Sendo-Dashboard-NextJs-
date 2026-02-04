@@ -18,6 +18,7 @@ import {
   updateAMLLimits,
   sendWarningEmail,
 } from '@/api/users'
+import { createSupportChat } from '@/api/messages'
 import { swrConfig } from '@/lib/swr-config'
 import { toast } from 'sonner'
 
@@ -32,6 +33,9 @@ export default function UserDetailPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [actionType, setActionType] = useState<'FREEZE' | 'UNFREEZE'>('FREEZE')
   const [isProcessing, setIsProcessing] = useState(false)
+  const [banModalOpen, setBanModalOpen] = useState(false)
+  const [banActionType, setBanActionType] = useState<'BAN_USER' | 'UNBAN_USER'>('BAN_USER')
+  const [isBanning, setIsBanning] = useState(false)
   const [amlLimitsModalOpen, setAmlLimitsModalOpen] = useState(false)
   const [isUpdatingLimits, setIsUpdatingLimits] = useState(false)
   const [warningEmailModalOpen, setWarningEmailModalOpen] = useState(false)
@@ -132,6 +136,57 @@ export default function UserDetailPage() {
     setModalOpen(true)
   }
 
+  const handleBanClick = () => {
+    setBanActionType('BAN_USER')
+    setBanModalOpen(true)
+  }
+
+  const handleUnbanClick = () => {
+    setBanActionType('UNBAN_USER')
+    setBanModalOpen(true)
+  }
+
+  const handleBanConfirm = async () => {
+    if (!userId) return
+
+    setIsBanning(true)
+    try {
+      const reason = banActionType === 'BAN_USER' 
+        ? 'User banned due to policy violation'
+        : 'User unbanned by admin'
+
+      await performUserAction(userId, banActionType, reason)
+      
+      const userName = userData ? `${userData.first_name} ${userData.last_name}` : 'User'
+      
+      toast.success(
+        banActionType === 'BAN_USER' ? 'User banned successfully' : 'User unbanned successfully',
+        {
+          description: banActionType === 'BAN_USER'
+            ? `${userName}'s account has been banned.`
+            : `${userName}'s account has been unbanned.`,
+        }
+      )
+      
+      // Refresh user data
+      mutateUserData()
+    } catch (error: any) {
+      toast.error(
+        banActionType === 'BAN_USER' ? 'Failed to ban user' : 'Failed to unban user',
+        {
+          description: error?.response?.data?.message || `An error occurred while ${banActionType === 'BAN_USER' ? 'banning' : 'unbanning'} the user.`,
+        }
+      )
+    } finally {
+      setIsBanning(false)
+      setBanModalOpen(false)
+    }
+  }
+
+  const handleCloseBanModal = () => {
+    setBanModalOpen(false)
+  }
+
   const handleConfirm = async () => {
     if (!userId) return
 
@@ -175,6 +230,9 @@ export default function UserDetailPage() {
 
   // Check if wallet is locked/frozen
   const isWalletLocked = userData?.wallet?.state === 'BLOCKED'
+  
+  //acount status
+  const accountStatus = userData?.account_status
 
   const handleViewKYC = () => {
     console.log('View KYC documents')
@@ -221,6 +279,20 @@ export default function UserDetailPage() {
 
   const handleSendWarning = () => {
     setWarningEmailModalOpen(true)
+  }
+
+  const handleMessageUser = async () => {
+    if (!userId) return
+
+    try {
+      const response = await createSupportChat(userId)
+      // Navigate to support page with chat_id
+      router.push(`/support?chatId=${response.chat_id}`)
+    } catch (error: any) {
+      toast.error('Failed to create chat', {
+        description: error?.response?.data?.message || 'An error occurred while creating the chat.',
+      })
+    }
   }
 
   const handleWarningEmailSubmit = async (data: {
@@ -818,7 +890,7 @@ export default function UserDetailPage() {
                 Send Warning Email
               </button>
               <button
-                
+                onClick={handleMessageUser}
                 className="w-full px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
               >
                 Message User
@@ -840,19 +912,19 @@ export default function UserDetailPage() {
                 Freeze Account
               </button>
               )}
-              {isWalletLocked ? (
+              {accountStatus === 'ACTIVE' ? (
                 <button
-                  onClick={handleUnfreezeClick}
-                  disabled={isProcessing}
-                  className="w-full px-4 py-2 bg-[#10B981] text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={handleBanClick}
+                  disabled={isBanning}
+                  className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                    Ban User
                 </button>
               ) : (
               <button
-                  onClick={handleFreezeClick}
-                  disabled={isProcessing}
-                  className="w-full px-4 py-2 bg-[#EF4444] text-white rounded-md text-sm font-medium hover:bg-red-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={handleUnbanClick}
+                  disabled={isBanning}
+                  className="w-full px-4 py-2 bg-[#10B981] text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
                  Unban User
               </button>
@@ -881,6 +953,23 @@ export default function UserDetailPage() {
         confirmText={actionType === 'FREEZE' ? 'Freeze Account' : 'Unfreeze Wallet'}
         cancelText="Cancel"
         variant={actionType === 'FREEZE' ? 'destructive' : 'default'}
+        isLoading={isProcessing}
+      />
+
+      <ConfirmationModal
+        isOpen={banModalOpen}
+        onClose={handleCloseBanModal}
+        onConfirm={handleBanConfirm}
+        title={banActionType === 'BAN_USER' ? 'Ban User Account' : 'Unban User Account'}
+        description={
+          banActionType === 'BAN_USER'
+            ? `Are you sure you want to ban ${userData.first_name} ${userData.last_name}'s account? This action will permanently restrict their access to the platform and prevent them from using any services.`
+            : `Are you sure you want to unban ${userData.first_name} ${userData.last_name}'s account? This will restore their access to the platform.`
+        }
+        confirmText={banActionType === 'BAN_USER' ? 'Ban Account' : 'Unban Account'}
+        cancelText="Cancel"
+        variant={banActionType === 'BAN_USER' ? 'destructive' : 'default'}
+        isLoading={isBanning}
       />
 
       <AMLLimitsModal

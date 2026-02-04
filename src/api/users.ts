@@ -153,6 +153,7 @@ export interface UserDetails {
     warning_message: string | null
   }
   activity_flags: any[]
+  account_status: string,
   registered_business_name: string | null
   tax_id_registration_number: string | null
   business_verification_status: string | null
