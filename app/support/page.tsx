@@ -85,7 +85,7 @@ const quickReplies = [
 export default function SupportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+  const [selectedChatId, setSelectedChatId] = useState<string | null>(searchParams.get('chatId'));
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [messageInput, setMessageInput] = useState("");
@@ -104,6 +104,10 @@ export default function SupportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
+
+  // console.log(".....", selectedChatId);
+  // console.log("searchParams", searchParams.get('chatId'));
+  // console.log("chatInfo", chatInfo);
 
   const {
     connected,
@@ -167,26 +171,28 @@ export default function SupportPage() {
     isLoading: messagesLoading,
   } = useSWR(messagesQuery, messagesFetcher, swrConfig);
 
+  // console.log("messagesData", messagesData?.chat);
+
   // Fetch chat info separately
-  const chatInfoQuery = selectedChatId ? `/chat/${selectedChatId}` : null;
+  // const chatInfoQuery = selectedChatId ? `/chat/${selectedChatId}` : null;
   
-  const {
-    data: chatInfoData,
-    error: chatInfoError,
-    isLoading: chatInfoLoading,
-  } = useSWR(chatInfoQuery, chatInfoFetcher, swrConfig);
+  // const {
+  //   data: chatInfoData,
+  //   error: chatInfoError,
+  //   isLoading: chatInfoLoading,
+  // } = useSWR(chatInfoQuery, chatInfoFetcher, swrConfig);
 
   // Update chat info state
   useEffect(() => {
-    if (chatInfoData) {
-      setChatInfo(chatInfoData);
+    if (messagesData?.chat) {
+      setChatInfo(messagesData.chat);
     }
-  }, [chatInfoData]);
+  }, [messagesData]);
 
   // Load messages into WebSocket context
   useEffect(() => {
     if (messagesData?.data && selectedChatId) {
-      const reversedMessages = [...messagesData.data].reverse();
+      const reversedMessages = [...messagesData.data];
       if (messagesPage === 1) {
         setAllMessages(reversedMessages);
         setChatMessages(selectedChatId, reversedMessages);
@@ -381,6 +387,7 @@ export default function SupportPage() {
 
   // Check for chatId in URL params and select chat if present
   useEffect(() => {
+    console.log("This is running");
     const chatIdFromUrl = searchParams.get('chatId');
     console.log("chatIdFromUrl", chatIdFromUrl);
     if (chatIdFromUrl && chatIdFromUrl !== selectedChatId) {
@@ -577,10 +584,12 @@ export default function SupportPage() {
   }, [selectedChatId, allChats, chatInfo]);
 
   const selectedChatUser = useMemo(() => {
-    if (!selectedChat || !chatInfo) return null;
+    if (!chatInfo) return null;
     // Find user member by checking if member user_id !== current user id
     return chatInfo.members.find((m) => m.user?.id !== user?.id)?.user || null;
   }, [selectedChat, chatInfo, user?.id]);
+
+  // console.log("selectedChatUser.", (allChats));
 
   // const getPriorityBadgeVariant = (priority?: string) => {
   //   switch (priority) {
@@ -847,9 +856,9 @@ export default function SupportPage() {
                             </span>
                           </div>
                           <div className={styles.messageBubble}>
-                            {/* {message.type === "IMAGE" && message.imageUrls ? (
+                            {message.type === "IMAGE" && message.imageUrls ? (
                               <div className={styles.imageMessageContainer}>
-                                {message.imageUrls.map((url, index) => (
+                                {message.imageUrls.map((url: string, index: number) => (
                                   <Image
                                     key={index}
                                     src={url}
@@ -862,7 +871,7 @@ export default function SupportPage() {
                               </div>
                             ) : (
                               <p>{message.content || "No content"}</p>
-                            )} */}
+                            )}
                           </div>
                         </div>
                       </div>

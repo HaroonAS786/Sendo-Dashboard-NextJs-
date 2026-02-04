@@ -152,7 +152,7 @@ export function buildMessagesQuery(params: MessagesQueryParams): string {
   const queryParams = new URLSearchParams()
   if (params.page) queryParams.append('page', params.page.toString())
   if (params.limit) queryParams.append('limit', params.limit.toString())
-  return `/chat/${params.chatId}/messages?${queryParams.toString()}`
+  return `/admin/support/chat/${params.chatId}/messages?${queryParams.toString()}`
 }
 
 // Fetcher function for chats
@@ -170,5 +170,23 @@ export const messagesFetcher = async (url: string): Promise<MessagesResponse> =>
 // Fetcher function for chat info
 export const chatInfoFetcher = async (url: string): Promise<ChatInfoResponse> => {
   const response = await apiClient.get<ChatInfoResponse>(url)
+  return response.data
+}
+
+// Create Support Chat Response
+export interface CreateSupportChatResponse {
+  chat_id: string
+  created_at: string
+  participants: Array<{
+    user_id: string
+    name: string
+    email: string
+  }>
+  message_count: number
+}
+
+// Create support chat function
+export const createSupportChat = async (userId: string): Promise<CreateSupportChatResponse> => {
+  const response = await apiClient.post<CreateSupportChatResponse>(`/admin/support/chat/${userId}`)
   return response.data
 }

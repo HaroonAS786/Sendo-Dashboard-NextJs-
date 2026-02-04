@@ -10,6 +10,7 @@ export interface BackendTransaction {
   id: string
   type: string
   status: string
+  currency_pair: string
   amount_requested: string
   fee_applied: string
   amount_paid: string

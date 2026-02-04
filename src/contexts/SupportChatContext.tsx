@@ -81,10 +81,12 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
 
   const joinChat = useCallback(
     (chatId: string) => {
+      console.log("joining chat", chatId);
       if (!chatId) return;
       desiredChatsRef.current.add(chatId);
       const socket = socketRef.current;
       if (socket && socket.connected) {
+        console.log("socket connected", socket);
         socket.emit("join_chat", { chatId });
       }
     },
@@ -127,6 +129,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
   }, []);
 
   const handleNewMessage = useCallback((message: Message) => {
+    console.log("handleNewMessage running", message);
     if (!message?.chat_id) return;
     const activeChatId = currentChatIdRef.current;
     if (!activeChatId || activeChatId !== message.chat_id) return;
@@ -204,9 +207,18 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       setIsConnecting(false);
       desiredChatsRef.current.forEach((chatId) => {
         if (chatId) {
-          socket.emit("join", { chatId });
+          socket.emit("join_chat", { chatId });
         }
       });
+    });
+
+    socket.on('member:joined', (data) => {
+      console.log('Member joined:........', data);
+      // data: { chatId, userId, userEmail, timestamp, message }
+      // if (data.userId !== user?.id) {
+      //   console.warn("marking all read for chat")
+      //   markAllRead(data.chatId);
+      // }
     });
 
     socket.on("disconnect", () => {
@@ -230,7 +242,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       setIsConnecting(false);
       desiredChatsRef.current.forEach((chatId) => {
         if (chatId) {
-          socket.emit("join", { chatId });
+          socket.emit("join_chat", { chatId });
         }
       });
     });

@@ -62,7 +62,7 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
   // Extract currency pair from description or use default
   // For EXCHANGE type, we might need to infer from context
   // For now, using a default format
-  const currencyPair = backendTx.type === 'EXCHANGE' ? `${backendTx.currency}/XAF` : `${backendTx.currency}/XAF`
+  const currencyPair = backendTx.currency_pair ? backendTx.currency_pair : "N/A";
 
   console.log(backendTx.id)
 
