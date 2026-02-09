@@ -1,6 +1,80 @@
 @import "tailwindcss";
 
-
+:root {
+    --radius: 0.625rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+  
+    /* Shared Application Colors */
+    --white: #ffffff;
+    --black: #000000;
+    --white-50: #F9FAFB;
+    --slate-800: #1e293b;
+    --slate-500: #64748b;
+    --slate-400: #94a3b8;
+    --slate-300: #cbd5e1;
+    --slate-200: #e2e8f0;
+    --slate-100: #f1f5f9;
+    --slate-50: #f8fafc;
+    --blue-600: #2563eb;
+    --purple-600: #8B5CF6;
+    --purple-500: #6366F1;
+    --blue-100: #dbeafe;
+    --red-600: #dc2626;
+    --red-700: #991B1B;
+    --red-100: #fee2e2;
+    --green-100: #10B981;
+    --green-500: #10b981;
+    --green-600: #059669;
+    --green-100: #d1fae5;
+    --amber-400: #FEF3C7;
+    --amber-500: #f59e0b;
+    --amber-600: #d97706;
+    --amber-100: #fef3c7;
+    --shadow: rgba(0, 0, 0, 0.08);
+    
+    /* HowItWorks page specific variables */
+    --ink: #0a1a33;
+    --surface: #ffffff;
+    --green: #22c55e;
+    --green-600: #16a34a;
+    --green-50: #eafbf2;
+    --red: #ef4444;
+    --card-shadow: 0 8px 24px rgba(16, 38, 84, 0.08), 0 2px 8px rgba(16, 38, 84, 0.06);
+    --panel: #f7fafc;
+    /* HowItWorks specific color overrides */
+    --howitworks-muted: #6b7a90;
+    --howitworks-border: rgba(10, 26, 51, 0.08);
+  }
 
 
 

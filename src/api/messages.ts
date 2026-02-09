@@ -46,45 +46,31 @@ export interface ChatMember {
   is_online: boolean
 }
 
-// Chat interfaces
+// Chat interfaces for support chats list
 export interface Chat {
   id: string
-  name: string
-  created_at: string
-  updated_at: string
-  request_id: string | null
-  exchange_id: string
-  members: ChatMember[]
-  exchange: any
-  request: any
-  _count: {
-    chatMessages: number
-  }
-  lastMessage: {
+  subject: string
+  user: {
     id: string
-    chat_id: string
-    sender_id: string
-    content: string
-    type: string
-    is_read: boolean
-    created_at: string
-    updated_at: string
-    data: any
-    exchange_id: string | null
-    sender: Sender
-  } | null
+    name: string
+    email: string
+    profile_picture_url?: string
+  }
+  last_message: string
+  last_message_at: string
+  unread_count: number
+  created_at: string
+  status: string
+  category?: string
 }
 
-// Chats Response
+// Chats Response for support chats list
 export interface ChatsResponse {
-  data: Chat[]
-  meta: {
-    total: number
-    page: number
-    limit: number
-    totalPages: number
-    hasNext: boolean
-  }
+  chats: Chat[]
+  total: number
+  page: number
+  limit: number
+  total_pages: number
 }
 
 // Messages Response
@@ -144,7 +130,7 @@ export function buildChatsQuery(params: ChatsQueryParams): string {
   if (params.page) queryParams.append('page', params.page.toString())
   if (params.limit) queryParams.append('limit', params.limit.toString())
   if (params.search) queryParams.append('search', params.search)
-  return `/chat?${queryParams.toString()}`
+  return `/admin/support/chats?${queryParams.toString()}`
 }
 
 // Build query string for messages
@@ -188,5 +174,65 @@ export interface CreateSupportChatResponse {
 // Create support chat function
 export const createSupportChat = async (userId: string): Promise<CreateSupportChatResponse> => {
   const response = await apiClient.post<CreateSupportChatResponse>(`/admin/support/chat/${userId}`)
+  return response.data
+}
+
+// Support stats types
+export interface SupportStats {
+  avg_response_time: string
+  resolved_today: number
+  satisfaction_rate: number
+  total_open: number
+  total_ratings: number
+  improvement: string
+}
+
+// Support stats fetcher
+export const supportStatsFetcher = async (url: string): Promise<SupportStats> => {
+  const response = await apiClient.get<SupportStats>(url)
+  return response.data
+}
+
+// Resolve ticket request/response types
+export interface ResolveTicketRequest {
+  resolution_note?: string
+}
+
+export interface ResolveTicketResponse {
+  message: string
+  success: boolean
+}
+
+// Resolve support ticket function
+export const resolveSupportTicket = async (
+  chatId: string,
+  data: ResolveTicketRequest
+): Promise<ResolveTicketResponse> => {
+  const response = await apiClient.post<ResolveTicketResponse>(
+    `/admin/support/tickets/${chatId}/resolve`,
+    data
+  )
+  return response.data
+}
+
+// Add note request/response types
+export interface AddNoteRequest {
+  note: string
+}
+
+export interface AddNoteResponse {
+  message: string
+  success: boolean
+}
+
+// Add note to support ticket function
+export const addNoteToTicket = async (
+  chatId: string,
+  data: AddNoteRequest
+): Promise<AddNoteResponse> => {
+  const response = await apiClient.post<AddNoteResponse>(
+    `/admin/support/tickets/${chatId}/notes`,
+    data
+  )
   return response.data
 }

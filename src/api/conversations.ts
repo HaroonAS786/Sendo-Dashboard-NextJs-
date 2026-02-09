@@ -183,3 +183,26 @@ export async function releaseEscrow(
   )
   return response.data
 }
+
+export interface SendAdminMessageRequest {
+  message: string
+}
+
+export interface SendAdminMessageResponse {
+  message: string
+  success: boolean
+}
+
+/**
+ * Send an admin message to a conversation
+ */
+export async function sendAdminMessage(
+  chatId: string,
+  messageData: SendAdminMessageRequest
+): Promise<SendAdminMessageResponse> {
+  const response = await apiClient.post<SendAdminMessageResponse>(
+    `/admin/conversations/${chatId}/send-message`,
+    messageData
+  )
+  return response.data
+}
