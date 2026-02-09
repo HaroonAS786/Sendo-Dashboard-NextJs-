@@ -85,7 +85,7 @@ const quickReplies = [
 export default function SupportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedChatId, setSelectedChatId] = useState<string | null>(searchParams.get('chatId'));
+  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [messageInput, setMessageInput] = useState("");
@@ -388,12 +388,20 @@ export default function SupportPage() {
     setSelectedChatId(chatId);
     setMessagesPage(1);
     setAllMessages([]);
+
+    // Remove chatId from search params without navigating
+    const url = new URL(window.location.href);
+    url.searchParams.delete('chatId');
+    window.history.replaceState({}, '', url.toString());
   };
 
   // Check for chatId in URL params and select chat if present
   useEffect(() => {
     console.log("This is running");
     const chatIdFromUrl = searchParams.get('chatId');
+    if (chatIdFromUrl === null || chatIdFromUrl === undefined || chatIdFromUrl === "") {
+       return;
+    }
     console.log("chatIdFromUrl", chatIdFromUrl);
     if (chatIdFromUrl && chatIdFromUrl !== selectedChatId) {
       setTimeout(() => {
