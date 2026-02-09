@@ -7,7 +7,7 @@ import ChatRoom, { type ChatMessage } from '@/components/conversations/ChatRoom'
 import ChatSidebar from '@/components/conversations/ChatSidebar'
 import FlagConversationModal from '@/components/ui/flag-conversation-modal'
 import ConfirmationModal from '@/components/ui/confirmation-modal'
-import { conversationDetailFetcher, flagConversation, openDispute, cancelTrade, refundSeller, releaseEscrow } from '@/api/conversations'
+import { conversationDetailFetcher, flagConversation, openDispute, cancelTrade, refundSeller, releaseEscrow, sendAdminMessage } from '@/api/conversations'
 import { swrConfig } from '@/lib/swr-config'
 import { toast } from 'sonner'
 
@@ -224,8 +224,25 @@ export default function ConversationDetailPage() {
     }
   }
 
-  const handleSendAdminMessage = (message: string) => {
-    console.log('Send admin message:', message, 'to trade:', conversationId)
+  const handleSendAdminMessage = async (message: string) => {
+    if (!data?.chat_id) return
+
+    try {
+      await sendAdminMessage(data.chat_id, { message })
+      
+      toast.success('Message sent successfully', {
+        description: 'Your message has been sent to both parties.',
+      })
+      
+      // Refresh conversation data to show the new message
+      mutate()
+    } catch (error: any) {
+      toast.error('Failed to send message', {
+        description:
+          error?.response?.data?.message ||
+          'An error occurred while sending the message.',
+      })
+    }
   }
 
   const handleReleaseEscrow = () => {

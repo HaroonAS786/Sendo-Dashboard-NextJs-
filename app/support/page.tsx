@@ -24,6 +24,12 @@ import {
   Chat,
   Message,
   ChatInfoResponse,
+  supportStatsFetcher,
+  SupportStats,
+  resolveSupportTicket,
+  ResolveTicketRequest,
+  addNoteToTicket,
+  AddNoteRequest,
 } from "@/api/messages";
 import { useSupportChat } from "@/contexts/SupportChatContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -33,6 +39,8 @@ import Image from "next/image";
 import { toast } from "sonner";
 // import ConfirmationModal from "@/components/ui/ConfirmationModal";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import ResolveTicketModal from "@/components/ui/resolve-ticket-modal";
+import AddNoteModal from "@/components/ui/add-note-modal";
 import styles from "./SupportPage.module.css";
 
 // Helper function to format time ago
@@ -69,17 +77,9 @@ const getInitials = (
 
 const quickReplies = [
   {
-    category: "Order Status Update",
-    text: "Let me check the status...",
-  },
-  {
-    category: "Verification Help",
-    text: "To verify your account...",
-  },
-  {
-    category: "Refund Process",
-    text: "Refunds take 5-7 business days...",
-  },
+    category: "Withdrawal Issue",
+    text: "Let me check the withdrawal issue...",
+  }
 ];
 
 export default function SupportPage() {
@@ -94,8 +94,10 @@ export default function SupportPage() {
   const [messagesPage, setMessagesPage] = useState(1);
   const [allMessages, setAllMessages] = useState<Message[]>([]);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
-  const [suspendModalOpen, setSuspendModalOpen] = useState(false);
-  const [isSuspendingUser, setIsSuspendingUser] = useState(false);
+  const [resolveModalOpen, setResolveModalOpen] = useState(false);
+  const [isResolvingTicket, setIsResolvingTicket] = useState(false);
+  const [addNoteModalOpen, setAddNoteModalOpen] = useState(false);
+  const [isAddingNote, setIsAddingNote] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [chatInfo, setChatInfo] = useState<ChatInfoResponse | null>(null);
 
@@ -121,6 +123,13 @@ export default function SupportPage() {
 
   const { user } = useAuth();
 
+  // Support stats
+  const {
+    data: statsData,
+    error: statsError,
+    isLoading: statsLoading,
+  } = useSWR<SupportStats>("/admin/support/stats", supportStatsFetcher, swrConfig);
+
   // Debounce search
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -132,10 +141,10 @@ export default function SupportPage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Fetch chats with SWR
+  // Fetch chats with SWR (support chats list)
   const chatsQuery = buildChatsQuery({
     page: chatsPage,
-    limit: 10,
+    limit: 20,
     search: debouncedSearch || undefined,
   });
 
@@ -145,13 +154,13 @@ export default function SupportPage() {
     isLoading: chatsLoading,
   } = useSWR(chatsQuery, chatsFetcher, swrConfig);
 
-  // Accumulate chats
+  // Accumulate chats from paginated response
   useEffect(() => {
-    if (chatsData?.data) {
+    if (chatsData?.chats) {
       if (chatsPage === 1) {
-        setAllChats(chatsData.data);
+        setAllChats(chatsData.chats);
       } else {
-        setAllChats((prev) => [...prev, ...chatsData.data]);
+        setAllChats((prev) => [...prev, ...chatsData.chats]);
       }
     }
   }, [chatsData, chatsPage]);
@@ -236,10 +245,13 @@ export default function SupportPage() {
   });
 
   useEffect(() => {
-    if (chatsInView && chatsData?.meta?.hasNext && !chatsLoading) {
+    const hasNext =
+      chatsData && chatsData.page < chatsData.total_pages;
+
+    if (chatsInView && hasNext && !chatsLoading) {
       setChatsPage((prev) => prev + 1);
     }
-  }, [chatsInView, chatsData?.meta?.hasNext, chatsLoading]);
+  }, [chatsInView, chatsData, chatsLoading]);
 
   // Infinite scroll for messages (scroll to top to load older messages)
   const { ref: messagesScrollRef, inView: messagesInView } = useInView({
@@ -306,29 +318,22 @@ export default function SupportPage() {
   // Transform chats to UI format
   const transformedChats = useMemo(() => {
     return allChats.map((chat: Chat) => {
-      // Find user member by checking if member user_id !== current user id
-      const userMember = chat.members.find(
-        (m) => m.user?.id !== user?.id
-      );
-      const userName = userMember
-        ? `${userMember.user?.first_name || ""} ${userMember.user?.last_name || ""}`.trim() ||
-          userMember.user?.username ||
-          "Unknown"
-        : "Unknown";
+      const userName =
+        chat.user?.name ||
+        chat.user?.email ||
+        "Unknown";
 
       const lastMessageContent =
-        chat.lastMessage?.type === "IMAGE"
-          ? "Image"
-          : chat.lastMessage?.content || "No messages";
+        chat.last_message || "No messages";
 
       return {
         id: chat.id,
         userName,
-        timeAgo: formatTimeAgo(chat.lastMessage?.created_at || chat.updated_at),
-        subject: chat.name || "Support Chat",
+        timeAgo: formatTimeAgo(chat.last_message_at || chat.created_at),
+        subject: chat.subject || "Support Chat",
         preview: lastMessageContent,
         selected: selectedChatId === chat.id,
-        // priority: commented out as not in API response yet
+        category: chat.category,
       };
     });
   }, [allChats, selectedChatId, user?.id]);
@@ -447,42 +452,6 @@ export default function SupportPage() {
     window.location.href = `mailto:${userEmail}`;
   };
 
-  // Handle suspend account button click
-  const handleSuspendAccountClick = () => {
-    if (!selectedChatUser?.id) {
-      toast.error("Error", {
-        description: "User ID is missing",
-      });
-      return;
-    }
-    setSuspendModalOpen(true);
-  };
-
-  // Handle suspend account confirmation
-  // const handleSuspendAccount = async () => {
-  //   if (!selectedChatUser?.id) {
-  //     toast.error("Error", {
-  //       description: "User ID is missing",
-  //     });
-  //     return;
-  //   }
-
-  //   setIsSuspendingUser(true);
-  //   try {
-  //     await suspendUser(selectedChatUser.id);
-  //     toast.success("Success", {
-  //       description: "User account has been suspended successfully",
-  //     });
-  //     setSuspendModalOpen(false);
-  //   } catch (error) {
-  //     console.error("Error suspending user:", error);
-  //     toast.error("Error", {
-  //       description: "Failed to suspend user account. Please try again.",
-  //     });
-  //   } finally {
-  //     setIsSuspendingUser(false);
-  //   }
-  // };
 
   // Handle emoji selection
   const handleEmojiClick = (emojiData: EmojiClickData) => {
@@ -578,6 +547,88 @@ export default function SupportPage() {
     }
   };
 
+  const handleResolveTicket = async (data: ResolveTicketRequest) => {
+    if (!selectedChatId) {
+      toast.error("Error", {
+        description: "No chat selected",
+      });
+      return;
+    }
+
+    setIsResolvingTicket(true);
+    try {
+      await resolveSupportTicket(selectedChatId, data);
+      toast.success("Success", {
+        description: "Ticket marked as resolved successfully",
+      });
+      setResolveModalOpen(false);
+      // Optionally refresh chats or update UI
+      // mutateChatsData();
+    } catch (error: any) {
+      console.error("Error resolving ticket:", error);
+      toast.error("Error", {
+        description: error?.response?.data?.message || "Failed to resolve ticket. Please try again.",
+      });
+    } finally {
+      setIsResolvingTicket(false);
+    }
+  };
+
+  const handleAddNote = async (data: AddNoteRequest) => {
+    if (!selectedChatId) {
+      toast.error("Error", {
+        description: "No chat selected",
+      });
+      return;
+    }
+
+    setIsAddingNote(true);
+    try {
+      await addNoteToTicket(selectedChatId, data);
+      toast.success("Success", {
+        description: "Note added successfully",
+      });
+      setAddNoteModalOpen(false);
+    } catch (error: any) {
+      console.error("Error adding note:", error);
+      toast.error("Error", {
+        description: error?.response?.data?.message || "Failed to add note. Please try again.",
+      });
+    } finally {
+      setIsAddingNote(false);
+    }
+  };
+
+  const handleShareLink = async () => {
+    try {
+      const currentUrl = window.location.href;
+      await navigator.clipboard.writeText(currentUrl);
+      toast.success("Success", {
+        description: "Link copied to clipboard",
+      });
+    } catch (error) {
+      console.error("Error copying to clipboard:", error);
+      // Fallback for older browsers
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = window.location.href;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+        toast.success("Success", {
+          description: "Link copied to clipboard",
+        });
+      } catch (fallbackError) {
+        toast.error("Error", {
+          description: "Failed to copy link to clipboard",
+        });
+      }
+    }
+  };
+
   const selectedChat = useMemo(() => {
     if (!selectedChatId || !chatInfo) return null;
     return allChats.find((c) => c.id === selectedChatId);
@@ -617,7 +668,7 @@ export default function SupportPage() {
   //   }
   // };
 
-  const totalChats = chatsData?.meta?.total || 0;
+  const totalChats = chatsData?.total || 0;
 
   return (
     <div className={styles.container}>
@@ -657,26 +708,45 @@ export default function SupportPage() {
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Avg Response Time</p>
           <div className={styles.kpiValueRow}>
-            <p className={styles.kpiValue}>-</p>
-            <span className={`${styles.kpiChange} ${styles.positive}`}>
-              ↓ -
-            </span>
+            <p className={styles.kpiValue}>
+              {statsLoading ? "-" : statsData?.avg_response_time || "-"}
+            </p>
+            {statsData?.improvement && !statsLoading && (
+              <span className={`${styles.kpiChange} ${styles.positive}`}>
+                {statsData.improvement}
+              </span>
+            )}
           </div>
         </div>
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Resolved Today</p>
           <div className={styles.kpiValueRow}>
-            <p className={styles.kpiValue}>-</p>
-            <span className={`${styles.kpiChange} ${styles.positive}`}>
-              ↑ -
-            </span>
+            <p className={styles.kpiValue}>
+              {statsLoading ? "-" : statsData?.resolved_today ?? "-"}
+            </p>
           </div>
         </div>
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>Satisfaction Rate</p>
           <div className={styles.kpiValueRow}>
-            <p className={styles.kpiValue}> - ⭐</p>
-            <span className={styles.kpiSubtext}>Base on 896 ratings</span>
+            <p className={styles.kpiValue}>
+              {statsLoading || statsData?.satisfaction_rate == null
+                ? "- ⭐"
+                : `${statsData.satisfaction_rate.toFixed(1)} ⭐`}
+            </p>
+            <span className={styles.kpiSubtext}>
+              {statsLoading
+                ? "Based on - ratings"
+                : `Based on ${statsData?.total_ratings ?? 0} ratings`}
+            </span>
+          </div>
+        </div>
+        <div className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Open Tickets</p>
+          <div className={styles.kpiValueRow}>
+            <p className={styles.kpiValue}>
+              {statsLoading ? "-" : statsData?.total_open ?? "-"}
+            </p>
           </div>
         </div>
       </div>
@@ -730,21 +800,17 @@ export default function SupportPage() {
                       <span className={styles.ticketSubject}>
                         {chat.subject}
                       </span>
-                      {/* Priority badge commented out - not in API response yet */}
-                      {/* {chat.priority && (
-                        <Badge
-                          variant={getPriorityBadgeVariant(chat.priority)}
-                          className={getPriorityBadgeClassName(chat.priority)}
-                        >
-                          {chat.priority}
+                      {chat.category && (
+                        <Badge variant="amber">
+                          {chat.category}
                         </Badge>
-                      )} */}
+                      )}
                     </div>
                     <p className={styles.ticketPreview}>{chat.preview}</p>
                   </div>
                 ))}
                 {/* Infinite scroll trigger */}
-                {chatsData?.meta?.hasNext && (
+                {chatsData && chatsData.page < chatsData.total_pages && (
                   <div ref={chatsScrollRef} style={{ height: "20px" }} />
                 )}
               </>
@@ -779,22 +845,27 @@ export default function SupportPage() {
                   </div>
                 </div>
                 <div className={styles.chatActions}>
-                  <Button variant="outline" size="sm">
+                  {/* <Button variant="outline" size="sm">
                     <FiPaperclip />
                     Attach File
-                  </Button>
-                  <Button variant="outline" size="sm">
+                  </Button> */}
+                  <Button variant="outline" size="sm" onClick={handleShareLink}>
                     <FiLink />
                     Share Link
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setAddNoteModalOpen(true)}
+                    disabled={!selectedChatId || isAddingNote}
+                  >
                     <FiFileText />
                     Add Note
                   </Button>
-                  <Button variant="outline" size="sm">
+                  {/* <Button variant="outline" size="sm">
                     <FiTag />
                     Add Tag
-                  </Button>
+                  </Button> */}
                 </div>
               </div>
               <div
@@ -1002,6 +1073,8 @@ export default function SupportPage() {
                     variant="blue"
                     size="lg"
                     className={styles.actionButton}
+                    onClick={() => setResolveModalOpen(true)}
+                    disabled={!selectedChatId || isResolvingTicket}
                   >
                     Mark as resolved
                   </Button>
@@ -1018,29 +1091,20 @@ export default function SupportPage() {
                     className={styles.actionButton}
                     onClick={() => {
                       if (selectedChatUser?.id) {
-                        router.push(`/admin/users/${selectedChatUser.id}`);
+                        router.push(`/users/${selectedChatUser.id}`);
                       }
                     }}
                   >
                     👤 View User Profile
                   </Button>
-                  <Button
+                  {/* <Button
                     variant="outline"
                     size="lg"
                     className={styles.actionButton}
                     onClick={handleSendEmail}
                   >
                     📧 Send Email
-                  </Button>
-                  <Button
-                    variant="red"
-                    size="lg"
-                    className={styles.actionButton}
-                    onClick={handleSuspendAccountClick}
-                    disabled={isSuspendingUser}
-                  >
-                    {isSuspendingUser ? "Suspending..." : "🚫 Close & Block"}
-                  </Button>
+                  </Button> */}
                 </div>
               </div>
               {/* Quick Replies */}
@@ -1070,17 +1134,22 @@ export default function SupportPage() {
         </div>
       </div>
 
-      {/* Suspend Account Confirmation Modal */}
-      {/* <ConfirmationModal
-        isOpen={suspendModalOpen}
-        onClose={() => setSuspendModalOpen(false)}
-        onConfirm={handleSuspendAccount}
-        title="Block Account"
-        description="Are you sure you want to block this user's account? This action will prevent them from accessing the platform."
-        variant="destructive"
-        confirmText="Block Account"
-        cancelText="Cancel"
-      /> */}
+
+      {/* Resolve Ticket Modal */}
+      <ResolveTicketModal
+        isOpen={resolveModalOpen}
+        onClose={() => setResolveModalOpen(false)}
+        onSubmit={handleResolveTicket}
+        isLoading={isResolvingTicket}
+      />
+
+      {/* Add Note Modal */}
+      <AddNoteModal
+        isOpen={addNoteModalOpen}
+        onClose={() => setAddNoteModalOpen(false)}
+        onSubmit={handleAddNote}
+        isLoading={isAddingNote}
+      />
     </div>
   );
 }

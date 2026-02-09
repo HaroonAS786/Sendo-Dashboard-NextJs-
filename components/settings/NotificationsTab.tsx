@@ -187,15 +187,15 @@ export default function NotificationsTab({}: NotificationsTabProps) {
         <div className="space-y-4">
           {currentValues.admin_alerts.map((notification) => (
             <div key={notification.notification_key} className="flex items-center justify-between py-3 border-b border-gray-200">
-              <div className="flex-1">
+            <div className="flex-1">
                 <label className="text-sm font-medium text-gray-900">{notification.label}</label>
                 <p className="text-xs text-gray-600 mt-1">{notification.description}</p>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-600">EMAIL</span>
-                  <button
-                    type="button"
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-600">EMAIL</span>
+                <button
+                  type="button"
                     onClick={() =>
                       handleUpdateNotification(
                         notification.notification_key,
@@ -203,21 +203,21 @@ export default function NotificationsTab({}: NotificationsTabProps) {
                         !notification.email_enabled
                       )
                     }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       notification.email_enabled ? 'bg-green-600' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                         notification.email_enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-600">IN-APP</span>
-                  <button
-                    type="button"
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-600">IN-APP</span>
+                <button
+                  type="button"
                     onClick={() =>
                       handleUpdateNotification(
                         notification.notification_key,
@@ -225,19 +225,19 @@ export default function NotificationsTab({}: NotificationsTabProps) {
                         !notification.in_app_enabled
                       )
                     }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       notification.in_app_enabled ? 'bg-green-600' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                         notification.in_app_enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
+                    }`}
+                  />
+                </button>
               </div>
             </div>
+          </div>
           ))}
         </div>
       </SettingsSection>
@@ -247,15 +247,15 @@ export default function NotificationsTab({}: NotificationsTabProps) {
         <div className="space-y-4">
           {currentValues.user_notifications.map((notification) => (
             <div key={notification.notification_key} className="flex items-center justify-between py-3 border-b border-gray-200">
-              <div className="flex-1">
+            <div className="flex-1">
                 <label className="text-sm font-medium text-gray-900">{notification.label}</label>
                 <p className="text-xs text-gray-600 mt-1">{notification.description}</p>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-600">EMAIL</span>
-                  <button
-                    type="button"
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-600">EMAIL</span>
+                <button
+                  type="button"
                     onClick={() =>
                       handleUpdateNotification(
                         notification.notification_key,
@@ -263,21 +263,21 @@ export default function NotificationsTab({}: NotificationsTabProps) {
                         !notification.email_enabled
                       )
                     }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       notification.email_enabled ? 'bg-green-600' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                         notification.email_enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-600">IN-APP</span>
-                  <button
-                    type="button"
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-600">IN-APP</span>
+                <button
+                  type="button"
                     onClick={() =>
                       handleUpdateNotification(
                         notification.notification_key,
@@ -285,19 +285,19 @@ export default function NotificationsTab({}: NotificationsTabProps) {
                         !notification.in_app_enabled
                       )
                     }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       notification.in_app_enabled ? 'bg-green-600' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                         notification.in_app_enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
+                    }`}
+                  />
+                </button>
               </div>
             </div>
+          </div>
           ))}
         </div>
       </SettingsSection>
