@@ -148,6 +148,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
   }, []);
 
   const handleMessageAck = useCallback((message: Message) => {
+    console.log("handleMessageAck running", message);
     if (!message?.chat_id || !message?.id) return;
     if (currentChatIdRef.current !== message.chat_id) return;
     setMessages((prev) =>
@@ -212,7 +213,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       });
     });
 
-    socket.on('member:joined', (data) => {
+    socket.on('joined', (data) => {
       console.log('Member joined:........', data);
       // data: { chatId, userId, userEmail, timestamp, message }
       // if (data.userId !== user?.id) {
@@ -264,7 +265,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       setActiveUsers((prev) => prev.filter((user) => user.id !== data.userId));
     });
 
-    socket.on("message:new", handleNewMessage);
+    socket.on("new_message", handleNewMessage);
     socket.on("message:ack", handleMessageAck);
 
     socket.on("message:typing", (data) => {
@@ -324,7 +325,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
         }
       }
       console.log("sending message to socket", chatId, content, type);
-      socket.emit("message:send", { chatId, content, type });
+      socket.emit("send_message", { chatId, content, type });
       return true;
     },
     [isConnecting]
