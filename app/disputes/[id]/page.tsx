@@ -143,25 +143,55 @@ export default function DisputeDetailPage() {
     escrowAmount: extractEscrowAmount(data.dispute_info.escrow_status),
     buyerName: data.dispute_info.reported_by || '—',
     sellerName: data.dispute_info.against || '—',
-    evidence: {
-      buyerClaim: {
-        name: data.dispute_info.reported_by || '—',
-        initials: getInitials(data.dispute_info.reported_by),
-        text: data.evidence && data.evidence.length > 0 
-          ? JSON.stringify(data.evidence) 
-          : '—',
-        imageLabel: '—',
-      },
-      sellerResponse: {
-        name: data.dispute_info.against || '—',
-        initials: getInitials(data.dispute_info.against),
-        text: data.evidence && data.evidence.length > 0 
-          ? JSON.stringify(data.evidence) 
-          : '—',
-        imageLabel: '—',
-      },
-      additionalContext: '—',
-    },
+    // Parse evidence array from backend and separate into buyer/seller arrays
+    evidence: (() => {
+      const raw = Array.isArray(data.evidence) ? data.evidence : []
+      const buyerImgs: Array<{ url: string; name?: string; timestamp?: string }> = []
+      const sellerImgs: Array<{ url: string; name?: string; timestamp?: string }> = []
+
+      const buyerNameLower = (data.dispute_info.reported_by || '').toLowerCase()
+      const sellerNameLower = (data.dispute_info.against || '').toLowerCase()
+
+      raw.forEach((ev: any) => {
+        const submittedByRaw = ev.submitted_by || ''
+        const submittedBy = submittedByRaw.replace(/\s*\((BUYER|SELLER)\)$/i, '').trim()
+        const role = (ev.role || '').toLowerCase()
+        const submitLower = submittedBy.toLowerCase()
+
+        // Determine whether this evidence belongs to buyer or seller
+        const target: 'buyer' | 'seller' | null =
+          submitLower === buyerNameLower || role === 'buyer' ? 'buyer'
+          : submitLower === sellerNameLower || role === 'seller' ? 'seller'
+          : null
+
+        if (!Array.isArray(ev.attachments)) return
+
+        const imgs = ev.attachments
+          .filter((a: any) => a && typeof a.type === 'string' && a.type.startsWith('image/') && a.url)
+          .map((a: any) => ({ url: a.url, name: a.name, timestamp: ev.timestamp || ev.time }))
+
+        if (!imgs.length) return
+
+        if (target === 'buyer') buyerImgs.push(...imgs)
+        else if (target === 'seller') sellerImgs.push(...imgs)
+      })
+
+      return {
+        buyerClaim: {
+          name: data.dispute_info.reported_by || '—',
+          initials: getInitials(data.dispute_info.reported_by),
+          text: raw.length > 0 ? (raw.filter((r: any) => (r.role || '').toLowerCase() === 'buyer').map((r: any) => r.message || '').join('\n') || '—') : '—',
+          images: buyerImgs,
+        },
+        sellerResponse: {
+          name: data.dispute_info.against || '—',
+          initials: getInitials(data.dispute_info.against),
+          text: raw.length > 0 ? (raw.filter((r: any) => (r.role || '').toLowerCase() === 'seller').map((r: any) => r.message || '').join('\n') || '—') : '—',
+          images: sellerImgs,
+        },
+        additionalContext: '—',
+      }
+    })(),
     chatMessages: data.chat_history && data.chat_history.length > 0
       ? data.chat_history.map((msg: any) => ({
           sender: msg.sender || '—',
