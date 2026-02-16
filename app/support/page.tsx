@@ -30,6 +30,7 @@ import {
   ResolveTicketRequest,
   addNoteToTicket,
   AddNoteRequest,
+  uploadChatAttachments,
 } from "@/api/messages";
 import { useSupportChat } from "@/contexts/SupportChatContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -380,6 +381,7 @@ export default function SupportPage() {
         content: message.content,
         imageUrls: message.imageUrls || message.data?.imageUrls || null,
         type: message.type,
+        data: message.data, // Preserve the full data object for new image structure
       };
     });
   }, [allMessages, chatInfo, user?.id]);
@@ -506,46 +508,31 @@ export default function SupportPage() {
     }
 
     try {
-      const imageUris: string[] = [];
-      const imageData: string[] = [];
-
-      for (const file of imageFiles) {
-        const uri = URL.createObjectURL(file);
-        imageUris.push(uri);
-
-        const reader = new FileReader();
-        const base64 = await new Promise<string>((resolve, reject) => {
-          reader.onloadend = () => {
-            const result = reader.result as string;
-            const base64Data = result.includes(",")
-              ? result.split(",")[1]
-              : result;
-            resolve(base64Data);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-        imageData.push(base64);
-      }
-
-      const success = await sendSocketImage(
-        selectedChatId,
-        imageUris,
-        imageData
-      );
-      if (success) {
+      // Upload images using REST API
+      const uploadedMessages = await uploadChatAttachments(selectedChatId, imageFiles);
+      
+      if (uploadedMessages && uploadedMessages.length > 0) {
+        // Add messages to the context, checking for duplicates
+        const existingMessageIds = new Set(socketMessages.map(m => m.id));
+        const newMessages = uploadedMessages.filter(msg => !existingMessageIds.has(msg.id));
+        
+        if (newMessages.length > 0) {
+          // Update messages in context by appending new ones
+          setChatMessages(selectedChatId, [...socketMessages, ...newMessages]);
+        }
+        
         toast.success("Success", {
-          description: "Images sent successfully",
+          description: `${uploadedMessages.length} image${uploadedMessages.length > 1 ? 's' : ''} sent successfully`,
         });
       } else {
         toast.error("Error", {
-          description: "Failed to send images. Please try again.",
+          description: "Failed to upload images. Please try again.",
         });
       }
-    } catch (error) {
-      console.error("Error processing images:", error);
+    } catch (error: any) {
+      console.error("Error uploading images:", error);
       toast.error("Error", {
-        description: "Failed to process images. Please try again.",
+        description: error?.response?.data?.message || "Failed to upload images. Please try again.",
       });
     }
 
@@ -935,18 +922,22 @@ export default function SupportPage() {
                             </span>
                           </div>
                           <div className={styles.messageBubble}>
-                            {message.type === "IMAGE" && message.imageUrls ? (
+                            {message.type === "IMAGE" && message.data?.file?.url ? (
                               <div className={styles.imageMessageContainer}>
-                                {message.imageUrls.map((url: string, index: number) => (
+                                <a
+                                  href={message.data.file.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block"
+                                >
                                   <Image
-                                    key={index}
-                                    src={url}
-                                    alt={`Image ${index + 1}`}
+                                    src={message.data.file.url}
+                                    alt={message.data.file.filename || `Image`}
                                     width={200}
                                     height={200}
                                     className={styles.messageImage}
                                   />
-                                ))}
+                                </a>
                               </div>
                             ) : (
                               <p>{message.content || "No content"}</p>

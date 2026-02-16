@@ -11,7 +11,7 @@ import React, {
 } from "react";
 import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
-import { Message } from "../api/messages";
+import { Message, uploadChatAttachments } from "../api/messages";
 
 
 type BaseUser = { id: string; email?: string; name?: string };
@@ -338,69 +338,66 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       imageData?: string[]
     ): Promise<boolean> => {
       if (!chatId || !imageUris || imageUris.length === 0) return false;
-      const socket = socketRef.current;
-      if (!socket) return false;
-
-      if (!socket.connected) {
-        try {
-          socket.connect();
-        } catch (error) {
-          console.warn("Socket reconnection attempt failed", error);
-          return false;
-        }
-      }
-
-      joinChat(chatId);
 
       try {
-        const base64Images: string[] = [];
+        // Convert image URIs/data to File objects
+        const files: File[] = [];
 
         for (let i = 0; i < imageUris.length; i++) {
-          if (imageData?.[i]) {
-            base64Images.push(`data:image/jpeg;base64,${imageData[i]}`);
-            continue;
-          }
-
           const imageUri = imageUris[i];
+          
           try {
-            const response = await fetch(imageUri);
-            const blob = await response.blob();
-            const base64 = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onloadend = () => {
-                const result = reader.result as string;
-                const base64Data = result.includes(",")
-                  ? result.split(",")[1]
-                  : result;
-                resolve(base64Data);
-              };
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            });
-            base64Images.push(`data:image/jpeg;base64,${base64}`);
+            let blob: Blob;
+            
+            if (imageData?.[i]) {
+              // Convert base64 to blob
+              const base64Data = imageData[i];
+              const byteCharacters = atob(base64Data);
+              const byteNumbers = new Array(byteCharacters.length);
+              for (let j = 0; j < byteCharacters.length; j++) {
+                byteNumbers[j] = byteCharacters.charCodeAt(j);
+              }
+              const byteArray = new Uint8Array(byteNumbers);
+              blob = new Blob([byteArray], { type: 'image/jpeg' });
+            } else {
+              // Fetch from URL
+              const response = await fetch(imageUri);
+              blob = await response.blob();
+            }
+
+            // Create File object from blob
+            const file = new File([blob], `image-${i}.jpg`, { type: blob.type || 'image/jpeg' });
+            files.push(file);
           } catch (fileSystemError) {
-            console.error(`Error converting image ${i} to base64:`, fileSystemError);
+            console.error(`Error converting image ${i} to file:`, fileSystemError);
           }
         }
 
-        if (base64Images.length === 0) {
-          throw new Error("Failed to convert any images to base64");
+        if (files.length === 0) {
+          throw new Error("Failed to convert any images to files");
         }
 
-        socket.emit("message:send", {
-          chatId,
-          content: "Check these out",
-          images: base64Images,
-          type: "IMAGE",
-        });
+        // Upload using REST API
+        const uploadedMessages = await uploadChatAttachments(chatId, files);
+        
+        if (uploadedMessages && uploadedMessages.length > 0) {
+          // Add messages to the messages array, checking for duplicates
+          setMessages((prevMessages) => {
+            const existingMessageIds = new Set(prevMessages.map(m => m.id));
+            const newMessages = uploadedMessages.filter(msg => !existingMessageIds.has(msg.id));
+            return newMessages.length > 0 ? [...prevMessages, ...newMessages] : prevMessages;
+          });
+          
+          return true;
+        }
 
-        return true;
+        return false;
       } catch (error) {
         console.error("Error sending images:", error);
         return false;
       }
     },
-    [joinChat]
+    []
   );
 
   const setTyping = useCallback(
