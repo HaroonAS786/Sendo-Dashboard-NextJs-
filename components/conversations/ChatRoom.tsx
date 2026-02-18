@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRouter } from 'next/navigation'
 
 export interface ChatMessage {
   sender: string
@@ -14,14 +15,15 @@ interface ChatRoomProps {
   currencyPair: string
   amount: string
   amountXAF: string
-  seller: { name: string; initials: string; verified: boolean }
-  buyer: { name: string; initials: string; verified: boolean }
+  seller: { id: string; name: string; initials: string; verified: boolean }
+  buyer: { id: string; name: string; initials: string; verified: boolean }
   messages: ChatMessage[]
   tradeStartedAt: string
   onSendAdminMessage: (message: string) => void
 }
 
 export default function ChatRoom({ tradeId, currencyPair, amount, amountXAF, seller, buyer, messages, tradeStartedAt, onSendAdminMessage }: ChatRoomProps) {
+  const router = useRouter()
   const [adminMessage, setAdminMessage] = React.useState('')
 
   const handleSend = () => {
@@ -29,6 +31,10 @@ export default function ChatRoom({ tradeId, currencyPair, amount, amountXAF, sel
       onSendAdminMessage(adminMessage)
       setAdminMessage('')
     }
+  }
+
+  const handleUserClick = (userId: string) => {
+    router.push(`/users/${userId}`)
   }
 
   return (
@@ -41,7 +47,20 @@ export default function ChatRoom({ tradeId, currencyPair, amount, amountXAF, sel
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Trade Chat Room</h2>
         <p className="text-sm text-gray-600 mb-1">{currencyPair} • {amount} ↔ {amountXAF}</p>
         <p className="text-sm text-gray-600">
-          {seller.name} (Seller) ↔ {buyer.name} (Buyer)
+          <button
+            onClick={() => handleUserClick(seller.id)}
+            className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+          >
+            {seller.name}
+          </button>
+          {' '}(Seller) ↔{' '}
+          <button
+            onClick={() => handleUserClick(buyer.id)}
+            className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+          >
+            {buyer.name}
+          </button>
+          {' '}(Buyer)
         </p>
       </div>
 

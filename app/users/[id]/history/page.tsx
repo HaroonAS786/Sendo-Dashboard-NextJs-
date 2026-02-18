@@ -429,6 +429,7 @@ function TradeHistoryTab({ userId }: { userId: string }) {
 
 // Financial History Tab
 function FinancialHistoryTab({ userId }: { userId: string }) {
+  const router = useRouter()
   const [currentPage, setCurrentPage] = useState(1)
 
   const { data, isLoading, error } = useSWR(
@@ -530,7 +531,11 @@ function FinancialHistoryTab({ userId }: { userId: string }) {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {data.transactions.map((transaction) => (
-                    <tr key={transaction.id}>
+                    <tr 
+                      key={transaction.id}
+                      onClick={() => router.push(`/transactions/${transaction.id}`)}
+                      className="hover:bg-gray-50 cursor-pointer transition-colors"
+                    >
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{transaction.id.slice(0, 8)}...</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{transaction.type}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">
@@ -578,6 +583,7 @@ function FinancialHistoryTab({ userId }: { userId: string }) {
 
 // Disputes Tab
 function DisputesTab({ userId }: { userId: string }) {
+  const router = useRouter()
   const [currentPage, setCurrentPage] = useState(1)
 
   const { data, isLoading, error } = useSWR(
@@ -658,7 +664,11 @@ function DisputesTab({ userId }: { userId: string }) {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {data.disputes.map((dispute) => (
-                    <tr key={dispute.id}>
+                    <tr 
+                      key={dispute.id}
+                      onClick={() => router.push(`/disputes/${dispute.id}`)}
+                      className="hover:bg-gray-50 cursor-pointer transition-colors"
+                    >
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{dispute.case_id}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.issue_type.replace('_', ' ')}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.reported_by.username}</td>

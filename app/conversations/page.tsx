@@ -262,11 +262,13 @@ export default function ConversationsPage() {
       id: (conv.trade_id || '').replace('#', '') || conv.chat_id || '—',
       chatId: conv.chat_id || '—',
       seller: {
+        id: seller?.id || '—',
         name: seller?.name || '—',
         initials: seller?.initials || '—',
         verified: false,
       },
       buyer: {
+        id: buyer?.id || '—',
         name: buyer?.name || '—',
         initials: buyer?.initials || '—',
         verified: false,

@@ -215,6 +215,7 @@ export default function OffersPage() {
       type: offer.type.toLowerCase() as 'sell' | 'buy',
       currency: getCurrency(offer.pair),
       user: {
+        id: offer.user.id,
         name: offer.user.name,
         initials: getInitials(offer.user.name),
         verified: offer.user.verified,

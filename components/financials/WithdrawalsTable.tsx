@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRouter } from 'next/navigation'
 import UserAvatar from '@/components/transactions/UserAvatar'
 import StatusBadge from '@/components/transactions/StatusBadge'
 
@@ -18,10 +19,16 @@ interface WithdrawalsTableProps {
 }
 
 export default function WithdrawalsTable({ withdrawals, onViewAll }: WithdrawalsTableProps) {
+  const router = useRouter()
+
   const getStatusType = (status: string): 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit' => {
     if (status === 'completed') return 'completed'
     if (status === 'processing') return 'pending-deposit'
     return 'disputed'
+  }
+
+  const handleIdClick = (id: string) => {
+    router.push(`/transactions/${id}`)
   }
 
   return (
@@ -53,7 +60,12 @@ export default function WithdrawalsTable({ withdrawals, onViewAll }: Withdrawals
             {withdrawals.map((withdrawal) => (
               <tr key={withdrawal.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  #{withdrawal.id}
+                  <button
+                    onClick={() => handleIdClick(withdrawal.id)}
+                    className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                  >
+                    #{withdrawal.id}
+                  </button>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <UserAvatar

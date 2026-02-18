@@ -335,6 +335,7 @@ export default function SupportPage() {
         preview: lastMessageContent,
         selected: selectedChatId === chat.id,
         category: chat.category,
+        unreadCount: chat.unread_count || 0,
       };
     });
   }, [allChats, selectedChatId, user?.id]);
@@ -786,9 +787,16 @@ export default function SupportPage() {
                     onClick={() => handleChatClick(chat.id)}
                   >
                     <div className={styles.ticketHeader}>
-                      <span className={styles.ticketUserName}>
-                        {chat.userName}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className={styles.ticketUserName}>
+                          {chat.userName}
+                        </span>
+                        {(chat.unreadCount > 0 && !chat.selected) && (
+                          <Badge variant="destructive" className="rounded-full min-w-[20px] h-5 flex items-center justify-center px-1.5 text-xs font-semibold">
+                            {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+                          </Badge>
+                        )}
+                      </div>
                       <span className={styles.ticketTime}>{chat.timeAgo}</span>
                     </div>
                     <div className={styles.ticketSubjectRow}>

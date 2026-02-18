@@ -81,6 +81,7 @@ export interface DisputeDetailResponse {
   case_id: string
   trade_id: string
   time_opened: string
+  parties: DisputeParties
   countdown: string
   auto_refund_warning: string
   dispute_info: DisputeInfo

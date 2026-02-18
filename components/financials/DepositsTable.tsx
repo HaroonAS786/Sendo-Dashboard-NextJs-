@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRouter } from 'next/navigation'
 import UserAvatar from '@/components/transactions/UserAvatar'
 import StatusBadge from '@/components/transactions/StatusBadge'
 
@@ -20,10 +21,16 @@ interface DepositsTableProps {
 }
 
 export default function DepositsTable({ deposits, onViewAll }: DepositsTableProps) {
+  const router = useRouter()
+
   const getStatusType = (status: string): 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit' => {
     if (status === 'completed') return 'completed'
     if (status === 'pending') return 'pending-deposit'
     return 'disputed'
+  }
+
+  const handleIdClick = (id: string) => {
+    router.push(`/transactions/${id}`)
   }
 
   return (
@@ -57,7 +64,12 @@ export default function DepositsTable({ deposits, onViewAll }: DepositsTableProp
             {deposits.map((deposit) => (
               <tr key={deposit.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  #{deposit.id}
+                  <button
+                    onClick={() => handleIdClick(deposit.id)}
+                    className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                  >
+                    #{deposit.id}
+                  </button>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <UserAvatar

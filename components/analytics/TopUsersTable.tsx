@@ -1,7 +1,8 @@
+import { useRouter } from 'next/navigation'
 import UserAvatar from '@/components/transactions/UserAvatar'
 
 export interface TopUserData {
-  user: { name: string; initials: string; verified: boolean }
+  user: { id: string; name: string; initials: string; verified: boolean }
   totalVolume: string
   trades: number
   successRate: string
@@ -14,6 +15,12 @@ interface TopUsersTableProps {
 }
 
 export default function TopUsersTable({ data }: TopUsersTableProps) {
+  const router = useRouter()
+
+  const handleRowClick = (userId: string) => {
+    router.push(`/users/${userId}`)
+  }
+
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
       <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Performing Users</h2>
@@ -31,7 +38,11 @@ export default function TopUsersTable({ data }: TopUsersTableProps) {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {data.map((item, index) => (
-              <tr key={index} className="hover:bg-gray-50">
+              <tr 
+                key={index} 
+                onClick={() => handleRowClick(item.user.id)}
+                className="hover:bg-gray-50 cursor-pointer transition-colors"
+              >
                 <td className="px-4 py-3 whitespace-nowrap">
                   <UserAvatar
                     name={item.user.name}

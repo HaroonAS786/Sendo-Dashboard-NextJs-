@@ -1,11 +1,12 @@
 import UserAvatar from '@/components/transactions/UserAvatar'
 import StatusBadge from '@/components/transactions/StatusBadge'
+import { useRouter } from 'next/navigation'
 
 export interface Conversation {
   id: string
   chatId: string
-  seller: { name: string; initials: string; verified: boolean }
-  buyer: { name: string; initials: string; verified: boolean }
+  seller: { id: string; name: string; initials: string; verified: boolean }
+  buyer: { id: string; name: string; initials: string; verified: boolean }
   currencyPair: string
   amount: string
   amountXAF: string
@@ -27,6 +28,12 @@ interface ConversationsTableProps {
 }
 
 export default function ConversationsTable({ conversations, onOpenChat, onReviewChat, onViewChat, onExport, exportingChatId }: ConversationsTableProps) {
+  const router = useRouter()
+
+  const handleUserClick = (userId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent row click if there is one
+    router.push(`/users/${userId}`)
+  }
   //console.log('conversations', conversations)
   const getStatusType = (status: string): 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit' => {
     if (status === 'active') return 'active'
@@ -61,20 +68,30 @@ export default function ConversationsTable({ conversations, onOpenChat, onReview
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center gap-2 mb-1">
-                    <UserAvatar
-                      name={conversation.seller.name}
-                      initials={conversation.seller.initials}
-                      verified={conversation.seller.verified}
-                    />
-                    <span className="text-xs text-gray-500">(Seller)</span>
+                    <button
+                      onClick={(e) => handleUserClick(conversation.seller.id, e)}
+                      className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <UserAvatar
+                        name={conversation.seller.name}
+                        initials={conversation.seller.initials}
+                        verified={conversation.seller.verified}
+                      />
+                      <span className="text-xs text-gray-500">(Seller)</span>
+                    </button>
                   </div>
                   <div className="flex items-center gap-2">
-                    <UserAvatar
-                      name={conversation.buyer.name}
-                      initials={conversation.buyer.initials}
-                      verified={conversation.buyer.verified}
-                    />
-                    <span className="text-xs text-gray-500">(Buyer)</span>
+                    <button
+                      onClick={(e) => handleUserClick(conversation.buyer.id, e)}
+                      className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <UserAvatar
+                        name={conversation.buyer.name}
+                        initials={conversation.buyer.initials}
+                        verified={conversation.buyer.verified}
+                      />
+                      <span className="text-xs text-gray-500">(Buyer)</span>
+                    </button>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{conversation.currencyPair}</td>
