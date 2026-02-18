@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import FinancialSummaryCard from '@/components/financials/FinancialSummaryCard'
 import TodayMetricCard from '@/components/financials/TodayMetricCard'
@@ -10,6 +11,7 @@ import { financialOverviewFetcher, type RecentDeposit, type RecentWithdrawal } f
 import { swrConfig } from '@/lib/swr-config'
 
 export default function FinancialsPage() {
+  const router = useRouter()
   // Fetch financial overview data using SWR
   const { data, isLoading, error, mutate } = useSWR(
     '/admin/analytics/financial-overview',
@@ -110,11 +112,11 @@ export default function FinancialsPage() {
   }
 
   const handleViewAllDeposits = () => {
-    console.log('View all deposits')
+    router.push('/transactions')
   }
 
   const handleViewAllWithdrawals = () => {
-    console.log('View all withdrawals')
+    router.push('/transactions')
   }
 
   if (error) {

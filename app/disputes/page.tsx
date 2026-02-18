@@ -199,11 +199,13 @@ export default function DisputesPage() {
       priorityLabel: dispute.priority,
       tradeId: dispute.trade_id.replace('#', ''),
       seller: {
+        id: dispute.parties.seller.id,
         name: dispute.parties.seller.name,
         initials: dispute.parties.seller.initials,
         verified: Boolean(false), // Not provided in API
       },
       buyer: {
+        id: dispute.parties.buyer.id,
         name: dispute.parties.buyer.name,
         initials: dispute.parties.buyer.initials,
         verified: Boolean(false), // Not provided in API

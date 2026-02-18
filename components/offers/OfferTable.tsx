@@ -2,12 +2,13 @@ import React from 'react'
 import UserAvatar from '@/components/transactions/UserAvatar'
 import OfferTypeBadge from './OfferTypeBadge'
 import OfferStatusBadge from './OfferStatusBadge'
+import { useRouter } from 'next/navigation'
 
 export interface Offer {
   id: string
   type: 'sell' | 'buy'
   currency: string
-  user: { name: string; initials: string; verified: boolean }
+  user: { id: string; name: string; initials: string; verified: boolean }
   pair: string
   rate: string
   rateChange: string
@@ -29,6 +30,12 @@ interface OfferTableProps {
 }
 
 export default function OfferTable({ offers, onView, onSuspend, onReview, onRemove }: OfferTableProps) {
+  const router = useRouter()
+
+  const handleUserClick = (userId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent row click if there is one
+    router.push(`/users/${userId}`)
+  }
   const getRateColor = (changeType?: 'positive' | 'negative' | 'warning') => {
     switch (changeType) {
       case 'positive':
@@ -72,11 +79,16 @@ export default function OfferTable({ offers, onView, onSuspend, onReview, onRemo
                   <OfferTypeBadge type={offer.type} currency={offer.currency} />
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
+                  <button
+                    onClick={(e) => handleUserClick(offer.user.id, e)}
+                    className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                  >
                   <UserAvatar
                     name={offer.user.name}
                     initials={offer.user.initials}
                     verified={offer.user.verified}
                   />
+                  </button>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{offer.pair}</td>
                 <td className="px-6 py-4 whitespace-nowrap">

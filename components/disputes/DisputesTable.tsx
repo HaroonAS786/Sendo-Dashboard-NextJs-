@@ -1,14 +1,15 @@
 import React from 'react'
 import UserAvatar from '@/components/transactions/UserAvatar'
 import PriorityBadge from './PriorityBadge'
+import { useRouter } from 'next/navigation'
 
 export interface Dispute {
   id: string
   priority: 'critical' | 'high' | 'normal'
   priorityLabel: string
   tradeId: string
-  seller: { name: string; initials: string; verified: boolean }
-  buyer: { name: string; initials: string; verified: boolean }
+  seller: { id: string; name: string; initials: string; verified: boolean }
+  buyer: { id: string; name: string; initials: string; verified: boolean }
   amount: string
   lockedAmount: string
   issue: string
@@ -26,6 +27,12 @@ interface DisputesTableProps {
 }
 
 export default function DisputesTable({ disputes, onResolve, onViewEvidence }: DisputesTableProps) {
+  const router = useRouter()
+
+  const handleUserClick = (userId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent row click if there is one
+    router.push(`/users/${userId}`)
+  }
   const getDeadlineColor = (color?: 'red' | 'orange' | 'green') => {
     switch (color) {
       case 'red':
@@ -74,20 +81,30 @@ export default function DisputesTable({ disputes, onResolve, onViewEvidence }: D
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">#{dispute.tradeId}</td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center gap-2">
+                  <button
+                    onClick={(e) => handleUserClick(dispute.seller.id, e)}
+                    className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                  >
                     <UserAvatar
                       name={dispute.seller.name}
                       initials={dispute.seller.initials}
                       verified={dispute.seller.verified}
                     />
                     <span className="text-xs text-gray-500">(Seller)</span>
+                    </button>
                   </div>
                   <div className="flex items-center gap-2 mt-1">
-                    <UserAvatar
-                      name={dispute.buyer.name}
-                      initials={dispute.buyer.initials}
-                      verified={dispute.buyer.verified}
-                    />
-                    <span className="text-xs text-gray-500">(Buyer)</span>
+                    <button
+                      onClick={(e) => handleUserClick(dispute.buyer.id, e)}
+                      className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <UserAvatar
+                        name={dispute.buyer.name}
+                        initials={dispute.buyer.initials}
+                        verified={dispute.buyer.verified}
+                      />
+                      <span className="text-xs text-gray-500">(Buyer)</span>
+                    </button>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

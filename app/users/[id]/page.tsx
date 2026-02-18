@@ -817,7 +817,12 @@ export default function UserDetailPage() {
                             {disputesData.disputes.map((dispute) => (
                               <tr key={dispute.id}>
                                 <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                                  {dispute.case_id}
+                                  <button
+                                    onClick={() => router.push(`/disputes/${dispute.id}`)}
+                                    className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                                  >
+                                    {dispute.case_id}
+                                  </button>
                                 </td>
                                 <td className="px-4 py-3 text-sm text-gray-900">
                                   {dispute.issue_type.replace("_", " ")}

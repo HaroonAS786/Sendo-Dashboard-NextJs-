@@ -236,3 +236,32 @@ export const addNoteToTicket = async (
   )
   return response.data
 }
+
+// Upload chat attachments function
+// Returns array of messages (one per file uploaded)
+export const uploadChatAttachments = async (
+  chatId: string,
+  files: File[]
+): Promise<Message[]> => {
+  const formData = new FormData()
+  files.forEach((file) => {
+    formData.append('files', file)
+  })
+
+  console.log('formData', JSON.stringify(formData, null, 2))
+
+  const response = await apiClient.post<Message | Message[]>(
+    `/admin/support/chat/${chatId}/attachments/upload`,
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      // Optional: may be required for newer Axios versions in React Native
+      transformRequest: (data) => data, 
+    }
+  )
+  // Normalize response to always return an array
+  const data = response.data
+  return Array.isArray(data) ? data : [data]
+}

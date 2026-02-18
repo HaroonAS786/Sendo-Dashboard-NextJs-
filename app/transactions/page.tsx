@@ -71,11 +71,13 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
     status: statusMapping.status,
     statusLabel: statusMapping.label,
     seller: {
+      id: seller.id,
       name: seller.name,
       initials: getInitials(seller.name),
       verified: false, // Default to true, can be updated if API provides this
     },
     buyer: {
+      id: buyer.id,
       name: buyer.name,
       initials: getInitials(buyer.name),
       verified: false, // Default to true, can be updated if API provides this

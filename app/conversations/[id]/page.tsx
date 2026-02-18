@@ -431,11 +431,13 @@ export default function ConversationDetailPage() {
             amount={data.trade_details.amount}
             amountXAF={data.trade_details.xaf_locked}
             seller={{
+              id: seller.id,
               name: seller.name,
               initials: getInitials(seller.name),
               verified: false,
             }}
             buyer={{
+              id: buyer.id,
               name: buyer.name,
               initials: getInitials(buyer.name),
               verified: false,

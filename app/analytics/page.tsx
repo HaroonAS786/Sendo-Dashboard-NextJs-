@@ -71,6 +71,7 @@ export default function AnalyticsPage() {
     if (!data?.top_performing_users) return []
     return data.top_performing_users.map((user) => ({
       user: {
+        id: user.user_id,
         name: user.name || '—',
         initials: getInitials(user.name),
         verified: false, // Not provided in API

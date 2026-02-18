@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRouter } from 'next/navigation'
 import StatusBadge from './StatusBadge'
 import UserAvatar from './UserAvatar'
 
@@ -7,11 +8,13 @@ export interface Transaction {
   status: 'active' | 'buyer-paid' | 'disputed' | 'completed' | 'pending-deposit'
   statusLabel: string
   seller: {
+    id: string
     name: string
     initials: string
     verified?: boolean
   }
   buyer: {
+    id: string
     name: string
     initials: string
     verified?: boolean
@@ -31,6 +34,13 @@ interface TransactionTableProps {
 }
 
 export default function TransactionTable({ transactions, onViewDetails, onChat, onResolve }: TransactionTableProps) {
+  const router = useRouter()
+
+  const handleUserClick = (userId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent row click if there is one
+    router.push(`/users/${userId}`)
+  }
+
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
@@ -59,18 +69,28 @@ export default function TransactionTable({ transactions, onViewDetails, onChat, 
                   <StatusBadge status={transaction.status} label={transaction.statusLabel} />
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <UserAvatar
-                    name={transaction.seller.name}
-                    initials={transaction.seller.initials}
-                    verified={transaction.seller.verified}
-                  />
+                  <button
+                    onClick={(e) => handleUserClick(transaction.seller.id, e)}
+                    className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                  >
+                    <UserAvatar
+                      name={transaction.seller.name}
+                      initials={transaction.seller.initials}
+                      verified={transaction.seller.verified}
+                    />
+                  </button>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <UserAvatar
-                    name={transaction.buyer.name}
-                    initials={transaction.buyer.initials}
-                    verified={transaction.buyer.verified}
-                  />
+                  <button
+                    onClick={(e) => handleUserClick(transaction.buyer.id, e)}
+                    className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+                  >
+                    <UserAvatar
+                      name={transaction.buyer.name}
+                      initials={transaction.buyer.initials}
+                      verified={transaction.buyer.verified}
+                    />
+                  </button>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{transaction.currencyPair}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{transaction.amountToReceive}</td>
