@@ -127,16 +127,16 @@ export default function UserHistoryPage() {
               </div>
               <div>
                 <span className="text-gray-600">TOTAL TRADES: </span>
-                <span className="font-semibold text-gray-900">{userData.statistics.total_trades}</span>
+                <span className="font-semibold text-gray-900">{userData.statistics?.total_trades ?? 0}</span>
               </div>
               <div>
                 <span className="text-gray-600">SUCCESS RATE: </span>
-                <span className="font-semibold text-green-600">{userData.statistics.completion_rate.toFixed(1)}%</span>
+                <span className="font-semibold text-green-600">{(userData.statistics?.completion_rate ?? 0).toFixed(1)}%</span>
               </div>
               <div>
                 <span className="text-gray-600">RATING: </span>
                 <span className="font-semibold text-gray-900">
-                  {userData.statistics.rating ? `${userData.statistics.rating} ★` : '—'}
+                  {userData.statistics?.rating ? `${userData.statistics.rating} ★` : '—'}
                 </span>
               </div>
               <div>
@@ -271,7 +271,7 @@ function ActivityTimelineTab({ userId }: { userId: string }) {
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                     <h3 className="text-sm font-semibold text-gray-900">
-                      {activity.activity_type.replace('_', ' ')}
+                      {activity.activity_type.replace(/_/g, ' ')}
                     </h3>
                     <span className="text-xs text-gray-500">{formatDateTime(activity.timestamp)}</span>
                   </div>
@@ -279,7 +279,7 @@ function ActivityTimelineTab({ userId }: { userId: string }) {
                   {activity.metadata && Object.keys(activity.metadata).length > 0 && (
                     <p className="text-xs text-gray-500">
                       {Object.entries(activity.metadata)
-                        .map(([key, value]) => `${key.replace('_', ' ').toUpperCase()}: ${value}`)
+                        .map(([key, value]) => `${key.replace(/_/g, ' ').toUpperCase()}: ${value}`)
                         .join(', ')}
                     </p>
                   )}
@@ -396,7 +396,7 @@ function TradeHistoryTab({ userId }: { userId: string }) {
                 <td className="px-4 py-3 text-sm">
                   <StatusBadge
                             status={status}
-                            label={trade.status.replace('_', ' ')}
+                            label={trade.status.replace(/_/g, ' ')}
                   />
                 </td>
               </tr>
@@ -670,7 +670,7 @@ function DisputesTab({ userId }: { userId: string }) {
                       className="hover:bg-gray-50 cursor-pointer transition-colors"
                     >
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{dispute.case_id}</td>
-                      <td className="px-4 py-3 text-sm text-gray-900">{dispute.issue_type.replace('_', ' ')}</td>
+                      <td className="px-4 py-3 text-sm text-gray-900">{dispute.issue_type.replace(/_/g, ' ')}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.reported_by.username}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.partner.username}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">
@@ -720,8 +720,11 @@ function RatingTab({ userId }: { userId: string }) {
   )
 
   const getInitials = (name: string) => {
+    if (!name || !name.trim()) return '—'
     return name
+      .trim()
       .split(' ')
+      .filter(Boolean)
       .map((n) => n[0])
       .join('')
       .toUpperCase()

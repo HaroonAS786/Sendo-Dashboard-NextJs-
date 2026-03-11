@@ -19,11 +19,12 @@ import { toast } from 'sonner'
 
 // Helper function to get initials from name
 const getInitials = (name: string): string => {
-  const parts = name.trim().split(' ')
+  if (!name || !name.trim()) return '—'
+  const parts = name.trim().split(' ').filter(Boolean)
   if (parts.length >= 2) {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
   }
-  return name.substring(0, 2).toUpperCase()
+  return name.trim().substring(0, 2).toUpperCase()
 }
 
 // Helper function to map backend status to frontend status
@@ -64,8 +65,6 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
   // For now, using a default format
   const currencyPair = backendTx.currency_pair ? backendTx.currency_pair : "N/A";
 
-  console.log(backendTx.id)
-
   return {
     id:  backendTx.id || backendTx.reference,
     status: statusMapping.status,
@@ -90,9 +89,9 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
   }
 }
 
-// Status options for dropdown
-const statusOptions: { value: TransactionFilterType ; label: string }[] = [
-  { value: 'ALL', label: 'All Types' },
+// Status options for dropdown (IN_PROGRESS, COMPLETED, etc.)
+const statusOptions: { value: TransactionFilterType; label: string }[] = [
+  { value: 'ALL', label: 'All Statuses' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
   { value: 'PROCESSING', label: 'Processing' },
   { value: 'PENDING', label: 'Pending' },
@@ -100,13 +99,11 @@ const statusOptions: { value: TransactionFilterType ; label: string }[] = [
   { value: 'FAILED', label: 'Failed' },
   { value: 'CANCELLED', label: 'Cancelled' },
   { value: 'REVIEW', label: 'Review' },
-
-  
 ]
 
-// Type options for dropdown
-const typeOptions: { value:TransactionFilterStatus ; label: string }[] = [
-  { value: 'ALL', label: 'All Statuses' },
+// Type options for dropdown (DEPOSIT, WITHDRAWAL, EXCHANGE, etc.)
+const typeOptions: { value: TransactionFilterStatus; label: string }[] = [
+  { value: 'ALL', label: 'All Types' },
   { value: 'DEPOSIT', label: 'Deposit' },
   { value: 'WITHDRAWAL', label: 'Withdrawal' },
   { value: 'TRANSFER', label: 'Transfer' },

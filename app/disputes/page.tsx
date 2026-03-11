@@ -66,7 +66,7 @@ export default function DisputesPage() {
     }
     
     if (debouncedCurrencyPair) {
-      params.set('currency_pair', encodeURIComponent(debouncedCurrencyPair))
+      params.set('currency_pair', debouncedCurrencyPair)
     }
 
     return params.toString()

@@ -84,8 +84,11 @@ export default function AdminDetailPage() {
   }
 
   const getInitials = (name: string) => {
+    if (!name || !name.trim()) return '—'
     return name
+      .trim()
       .split(' ')
+      .filter(Boolean)
       .map((n) => n[0])
       .join('')
       .toUpperCase()

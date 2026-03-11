@@ -63,7 +63,7 @@ export default function OffersPage() {
     }
     
     if (debouncedCurrencyPair) {
-      params.set('currency_pair', encodeURIComponent(debouncedCurrencyPair))
+      params.set('currency_pair', debouncedCurrencyPair)
     }
     
     if (statusFilter !== 'ALL') {
@@ -176,8 +176,11 @@ export default function OffersPage() {
   // Map API offer to OfferTable format
   const mapOfferToTableFormat = (offer: ApiOffer): Offer => {
     const getInitials = (name: string) => {
+      if (!name || !name.trim()) return '—'
       return name
+        .trim()
         .split(' ')
+        .filter(Boolean)
         .map((n) => n[0])
         .join('')
         .toUpperCase()

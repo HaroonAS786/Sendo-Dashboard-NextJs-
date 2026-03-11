@@ -85,10 +85,9 @@ function OTPForm() {
     }
   }
 
-  const handleResendOTP = async () => {
-    // TODO: Implement resend OTP functionality
-    console.log('Resending OTP...')
-    // In a real app, this would call an API to resend the OTP
+  const handleResendOTP = () => {
+    // No separate resend endpoint — re-trigger login flow to resend OTP
+    router.push('/login')
   }
 
   return (
@@ -104,7 +103,7 @@ function OTPForm() {
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           {errorMessage && (
-            <Alert variant="warning">
+            <Alert variant="destructive">
               <AlertDescription>{errorMessage}</AlertDescription>
             </Alert>
           )}

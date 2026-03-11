@@ -138,8 +138,11 @@ export default function UsersPage() {
   // Map API user to UserTable format
   const mapUserToTableFormat = (user: APIUser) => {
     const getInitials = (name: string) => {
+      if (!name || !name.trim()) return '—'
       return name
+        .trim()
         .split(' ')
+        .filter(Boolean)
         .map((n) => n[0])
         .join('')
         .toUpperCase()
@@ -189,7 +192,7 @@ export default function UsersPage() {
       email: user.email,
       verified: user.kyc_status === 'VERIFIED' || user.kyc_status === 'APPROVED',
       kycStatus: mapKycStatus(user.kyc_status),
-      kycStatusLabel: user.kyc_status.replace('_', ' '),
+      kycStatusLabel: user.kyc_status.replace(/_/g, ' '),
       walletBalance: formatWalletBalance(user.wallet_balance, user.currency),
       lockedAmount: user.wallet_locked ? 'All locked' : user.wallet_balance ? '+0 locked' : 'No deposits',
       isLocked: user.wallet_locked,

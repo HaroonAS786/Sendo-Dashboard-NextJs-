@@ -287,7 +287,7 @@ export default function TransactionDetailPage() {
     } catch (error: any) {
       const errorMessage = error?.response?.data?.message || error?.message || 'Failed to release escrow'
       toast.error(errorMessage)
-      throw error // Re-throw to prevent modal from closing
+      // Error handled by toast above
     } finally {
       setIsReleasingEscrow(false)
     }
@@ -309,7 +309,7 @@ export default function TransactionDetailPage() {
     } catch (error: any) {
       const errorMessage = error?.response?.data?.message || error?.message || 'Failed to cancel trade'
       toast.error(errorMessage)
-      throw error // Re-throw to prevent modal from closing
+      // Error handled by toast above
     } finally {
       setIsCancelingTrade(false)
     }
@@ -331,7 +331,7 @@ export default function TransactionDetailPage() {
     } catch (error: any) {
       const errorMessage = error?.response?.data?.message || error?.message || 'Failed to freeze funds'
       toast.error(errorMessage)
-      throw error // Re-throw to prevent modal from closing
+      // Error handled by toast above
     } finally {
       setIsFreezingFunds(false)
     }

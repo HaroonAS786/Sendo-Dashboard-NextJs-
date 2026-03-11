@@ -507,13 +507,13 @@ export default function UserDetailPage() {
         <div className="flex gap-6 bg-white rounded-lg p-4 border border-gray-200">
           <div className="text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {userData.statistics.total_trades}
+              {userData.statistics?.total_trades ?? 0}
             </p>
             <p className="text-xs text-gray-600">TOTAL TRADES</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {userData.statistics.rating
+              {userData.statistics?.rating
                 ? `${userData.statistics.rating} ★`
                 : "—"}
             </p>
@@ -521,7 +521,7 @@ export default function UserDetailPage() {
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {userData.statistics.completion_rate.toFixed(1)}%
+              {(userData.statistics?.completion_rate ?? 0).toFixed(1)}%
             </p>
             <p className="text-xs text-gray-600">SUCCESS RATE</p>
           </div>
@@ -559,7 +559,7 @@ export default function UserDetailPage() {
                 <p className="text-xs text-gray-500 mb-1">KYC Status</p>
                 <KYCStatusBadge
                   status={mapKycStatus(userData.kyc_status)}
-                  label={userData.kyc_status.replace("_", " ")}
+                  label={userData.kyc_status.replace(/_/g, " ")}
                 />
               </div>
               <div>
@@ -747,7 +747,7 @@ export default function UserDetailPage() {
                                   <span
                                     className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(trade.status)}`}
                                   >
-                                    {trade.status.replace("_", " ")}
+                                    {trade.status.replace(/_/g, " ")}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-sm text-gray-500">
@@ -825,7 +825,7 @@ export default function UserDetailPage() {
                                   </button>
                                 </td>
                                 <td className="px-4 py-3 text-sm text-gray-900">
-                                  {dispute.issue_type.replace("_", " ")}
+                                  {dispute.issue_type.replace(/_/g, " ")}
                                 </td>
                                 <td className="px-4 py-3 text-sm text-gray-900">
                                   {dispute.reported_by.username}
@@ -912,7 +912,7 @@ export default function UserDetailPage() {
                               (method) => (
                                 <tr key={method.id}>
                                   <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                                    {method.method.replace("_", " ")}
+                                    {method.method.replace(/_/g, " ")}
                                   </td>
                                   <td className="px-4 py-3 text-sm text-gray-900">
                                     {method.account_name}

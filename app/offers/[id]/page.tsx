@@ -79,8 +79,11 @@ export default function OfferDetailPage() {
   }
 
   const getInitials = (name: string) => {
+    if (!name || !name.trim()) return '—'
     return name
+      .trim()
       .split(' ')
+      .filter(Boolean)
       .map((n) => n[0])
       .join('')
       .toUpperCase()
@@ -248,7 +251,7 @@ export default function OfferDetailPage() {
       },
       amount: trade.amount,
       status: getTradeStatus(trade.status),
-      statusLabel: trade.status.replace('_', ' '),
+      statusLabel: trade.status.replace(/_/g, ' '),
       started: formatTime(trade.started),
     })) as OfferTrade[],
   }

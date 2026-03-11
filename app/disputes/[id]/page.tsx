@@ -301,22 +301,49 @@ export default function DisputeDetailPage() {
     }
   }
 
-  const handleConfirm = (resolution: string, notes: string) => {
-    console.log('Confirm resolution:', { resolution, notes, disputeId })
-    // Navigate back to disputes list after confirmation
-    router.push('/disputes')
+  const handleConfirm = async (resolution: string, notes: string) => {
+    if (!disputeId) return
+
+    setIsResolving(true)
+    try {
+      // Save notes first if provided
+      if (notes) {
+        await addDisputeNote(disputeId, { note: notes })
+      }
+      await resolveDispute(disputeId, {
+        resolution: resolution as 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT',
+      })
+      toast.success('Dispute resolved successfully')
+      router.push('/disputes')
+    } catch (error: any) {
+      toast.error('Failed to resolve dispute', {
+        description: error?.response?.data?.message || 'An error occurred while resolving the dispute.',
+      })
+    } finally {
+      setIsResolving(false)
+    }
   }
 
-  const handleSaveDraft = (resolution: string, notes: string) => {
-    console.log('Save draft:', { resolution, notes, disputeId })
+  const handleSaveDraft = async (resolution: string, notes: string) => {
+    if (!disputeId) return
+    try {
+      await addDisputeNote(disputeId, { note: `[DRAFT] Resolution: ${resolution}. ${notes}` })
+      toast.success('Draft saved')
+    } catch {
+      toast.error('Failed to save draft')
+    }
   }
 
   const handleViewBuyerHistory = () => {
-    console.log('View buyer history')
+    if (data?.parties?.buyer?.id) {
+      router.push(`/users/${data.parties.buyer.id}/history`)
+    }
   }
 
   const handleViewSellerHistory = () => {
-    console.log('View seller history')
+    if (data?.parties?.seller?.id) {
+      router.push(`/users/${data.parties.seller.id}/history`)
+    }
   }
 
   const handleFlagBoth = () => {

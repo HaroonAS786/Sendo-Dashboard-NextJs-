@@ -681,7 +681,7 @@ export default function SupportPage() {
             {/* <Button variant="outline" size="default">
               📋 Canned Responses
             </Button> */}
-            <Button variant="outline" size="default" onClick={() => router.push("/admin")}>
+            <Button variant="outline" size="default" onClick={() => router.push("/analytics")}>
               📊 Chat Analytics
             </Button>
             <Button variant="outline" size="default">
