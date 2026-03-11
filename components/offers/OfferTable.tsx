@@ -15,6 +15,7 @@ export interface Offer {
   rateChangeType?: 'positive' | 'negative' | 'warning'
   availableAmount: string
   minAmount: string
+  maxAmount: string
   paymentMethod: string
   status: 'active' | 'reserved' | 'flagged'
   statusLabel: string
@@ -56,11 +57,11 @@ export default function OfferTable({ offers, onView, onSuspend, onReview, onRemo
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">OFFER ID</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">TYPE</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">OFFER SIDE</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">USER</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">PAIR</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">RATE</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">AVAILABLE AMOUNT</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">AVAILABLE / LIMITS</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">PAYMENT METHOD</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">STATUS</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ACTIONS</th>
@@ -104,7 +105,7 @@ export default function OfferTable({ offers, onView, onSuspend, onReview, onRemo
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                   <div className="flex flex-col">
                     <span>{offer.availableAmount}</span>
-                    <span className="text-xs text-gray-500">Min: {offer.minAmount}</span>
+                    <span className="text-xs text-gray-500">Per trade: {offer.minAmount} - {offer.maxAmount}</span>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{offer.paymentMethod}</td>
@@ -152,4 +153,3 @@ export default function OfferTable({ offers, onView, onSuspend, onReview, onRemo
     </div>
   )
 }
-

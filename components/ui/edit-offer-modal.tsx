@@ -24,6 +24,10 @@ interface EditOfferModalProps {
     online_status?: boolean
   }) => Promise<void>
   isLoading?: boolean
+  exchangeRateLabel?: string
+  availableAmountLabel?: string
+  minTradeAmountLabel?: string
+  maxTradeAmountLabel?: string
 }
 
 export default function EditOfferModal({
@@ -31,6 +35,10 @@ export default function EditOfferModal({
   onClose,
   onSubmit,
   isLoading = false,
+  exchangeRateLabel = "Exchange Rate",
+  availableAmountLabel = "Available Amount",
+  minTradeAmountLabel = "Minimum Trade Amount",
+  maxTradeAmountLabel = "Maximum Trade Amount",
 }: EditOfferModalProps) {
   const [exchangeRate, setExchangeRate] = useState("")
   const [availableAmount, setAvailableAmount] = useState("")
@@ -142,7 +150,7 @@ export default function EditOfferModal({
             {/* Exchange Rate */}
             <div>
               <label htmlFor="exchange_rate" className="block text-sm font-medium text-gray-700 mb-1">
-                Exchange Rate <span className="text-gray-400 text-xs">(optional)</span>
+                {exchangeRateLabel} <span className="text-gray-400 text-xs">(optional)</span>
               </label>
               <input
                 id="exchange_rate"
@@ -160,7 +168,7 @@ export default function EditOfferModal({
             {/* Available Amount */}
             <div>
               <label htmlFor="available_amount" className="block text-sm font-medium text-gray-700 mb-1">
-                Available Amount <span className="text-gray-400 text-xs">(optional)</span>
+                {availableAmountLabel} <span className="text-gray-400 text-xs">(optional)</span>
               </label>
               <input
                 id="available_amount"
@@ -178,7 +186,7 @@ export default function EditOfferModal({
             {/* Min Trade Amount */}
             <div>
               <label htmlFor="min_trade_amount" className="block text-sm font-medium text-gray-700 mb-1">
-                Minimum Trade Amount <span className="text-gray-400 text-xs">(optional)</span>
+                {minTradeAmountLabel} <span className="text-gray-400 text-xs">(optional)</span>
               </label>
               <input
                 id="min_trade_amount"
@@ -196,7 +204,7 @@ export default function EditOfferModal({
             {/* Max Trade Amount */}
             <div>
               <label htmlFor="max_trade_amount" className="block text-sm font-medium text-gray-700 mb-1">
-                Maximum Trade Amount <span className="text-gray-400 text-xs">(optional)</span>
+                {maxTradeAmountLabel} <span className="text-gray-400 text-xs">(optional)</span>
               </label>
               <input
                 id="max_trade_amount"

@@ -20,6 +20,7 @@ import BanOfferUserModal from '@/components/ui/ban-offer-user-modal'
 import { offerDetailFetcher, pauseOffer, deleteOffer, updateOffer, flagOffer, banOfferUser } from '@/api/offers'
 import { swrConfig } from '@/lib/swr-config'
 import { toast } from 'sonner'
+import { getOfferDisplayContext, relabelAmountCurrency } from '@/lib/offer-display'
 
 export default function OfferDetailPage() {
   const router = useRouter()
@@ -140,10 +141,7 @@ export default function OfferDetailPage() {
     return 'pending'
   }
 
-  const getCurrency = (pair: string): string => {
-    const parts = pair.split('/')
-    return parts[0] || ''
-  }
+
 
   if (isLoading) {
     return (
@@ -179,20 +177,24 @@ export default function OfferDetailPage() {
   }
 
   // Map API data to component props
+  const offerDisplay = getOfferDisplayContext(data.offer_info.currency_pair, data.offer_info.type)
   const mappedOfferData = {
     id: data.offer_id,
-    type: data.offer_info.type.toLowerCase() as 'sell' | 'buy',
-    currency: getCurrency(data.offer_info.currency_pair),
+    rawType: offerDisplay.rawAction,
+    typeAction: offerDisplay.displayAction,
+    typeCurrency: offerDisplay.tradeCurrency,
     pair: data.offer_info.currency_pair,
     status: getStatus(data.offer_info.status),
     statusLabel: data.offer_info.status,
-    originalAmount: data.offer_info.original_amount,
-    tradedAmount: data.offer_info.traded_amount,
+    liquidityCurrency: offerDisplay.liquidityCurrency,
+    tradeLimitCurrency: offerDisplay.tradeLimitCurrency,
+    originalAmount: relabelAmountCurrency(data.offer_info.original_amount, offerDisplay.liquidityCurrency),
+    tradedAmount: relabelAmountCurrency(data.offer_info.traded_amount, offerDisplay.liquidityCurrency),
     tradedPercentage: data.offer_info.traded_percentage,
-    remainingAmount: data.offer_info.remaining_amount,
+    remainingAmount: relabelAmountCurrency(data.offer_info.remaining_amount, offerDisplay.liquidityCurrency),
     remainingPercentage: data.offer_info.remaining_percentage,
-    minTradeAmount: data.offer_info.min_trade_amount,
-    maxTradeAmount: data.offer_info.max_trade_amount,
+    minTradeAmount: relabelAmountCurrency(data.offer_info.min_trade_amount, offerDisplay.tradeLimitCurrency),
+    maxTradeAmount: relabelAmountCurrency(data.offer_info.max_trade_amount, offerDisplay.tradeLimitCurrency),
     created: formatDate(data.offer_info.created),
     lastUpdated: formatDate(data.offer_info.last_updated),
     owner: {
@@ -240,7 +242,7 @@ export default function OfferDetailPage() {
     stats: {
       totalTrades: data.total_trades,
       activeTrades: data.active_trades,
-      remainingAmount: data.remaining_amount,
+      remainingAmount: relabelAmountCurrency(data.remaining_amount, offerDisplay.liquidityCurrency),
     },
     trades: data.trades.map((trade) => ({
       id: trade.trade_id,
@@ -491,8 +493,8 @@ export default function OfferDetailPage() {
             <p className="text-sm text-gray-600 mt-1">ACTIVE TRADES</p>
           </div>
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-            <p className="text-2xl font-bold text-gray-900">{mappedOfferData.stats.remainingAmount.split(' ')[0]}</p>
-            <p className="text-sm text-gray-600 mt-1">REMAINING</p>
+            <p className="text-2xl font-bold text-gray-900">{mappedOfferData.stats.remainingAmount}</p>
+            <p className="text-sm text-gray-600 mt-1">REMAINING LIQUIDITY</p>
           </div>
         </div>
       </div>
@@ -513,7 +515,7 @@ export default function OfferDetailPage() {
           <OfferTermsCard terms={mappedOfferData.terms} />
           <OfferTradesTable
             trades={mappedOfferData.trades}
-            tradeType={mappedOfferData.type}
+            tradeType={mappedOfferData.rawType}
             onViewTrade={handleViewTrade}
           />
         </div>
@@ -562,6 +564,10 @@ export default function OfferDetailPage() {
         onClose={() => setEditModalOpen(false)}
         onSubmit={handleEditSubmit}
         isLoading={isUpdating}
+        exchangeRateLabel={`Exchange Rate (${offerDisplay.toCurrency} per 1 ${offerDisplay.fromCurrency})`}
+        availableAmountLabel={`Available Amount (${offerDisplay.liquidityCurrency})`}
+        minTradeAmountLabel={`Minimum Trade Amount (${offerDisplay.tradeLimitCurrency})`}
+        maxTradeAmountLabel={`Maximum Trade Amount (${offerDisplay.tradeLimitCurrency})`}
       />
 
       {/* Flag Offer Modal */}
@@ -582,4 +588,6 @@ export default function OfferDetailPage() {
     </div>
   )
 }
+
+
 

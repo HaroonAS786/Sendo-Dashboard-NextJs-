@@ -5,11 +5,13 @@ import OfferStatusBadge from './OfferStatusBadge'
 interface OfferInfoCardProps {
   offer: {
     id: string
-    type: 'sell' | 'buy'
-    currency: string
+    typeAction: 'sell' | 'buy'
+    typeCurrency: string
     pair: string
     status: 'active' | 'reserved' | 'flagged'
     statusLabel: string
+    liquidityCurrency: string
+    tradeLimitCurrency: string
     originalAmount: string
     tradedAmount: string
     tradedPercentage: string
@@ -32,35 +34,43 @@ export default function OfferInfoCard({ offer }: OfferInfoCardProps) {
           <span className="text-sm font-medium text-gray-900">#{offer.id}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Type</span>
-          <OfferTypeBadge type={offer.type} currency={offer.currency} />
+          <span className="text-sm text-gray-600">Offer Side</span>
+          <OfferTypeBadge type={offer.typeAction} currency={offer.typeCurrency} />
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
           <span className="text-sm text-gray-600">Currency Pair</span>
           <span className="text-sm font-medium text-gray-900">{offer.pair}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
+          <span className="text-sm text-gray-600">Liquidity Currency</span>
+          <span className="text-sm font-medium text-gray-900">{offer.liquidityCurrency}</span>
+        </div>
+        <div className="flex justify-between items-center py-2 border-b border-gray-100">
+          <span className="text-sm text-gray-600">Trade Limits Currency</span>
+          <span className="text-sm font-medium text-gray-900">{offer.tradeLimitCurrency}</span>
+        </div>
+        <div className="flex justify-between items-center py-2 border-b border-gray-100">
           <span className="text-sm text-gray-600">Status</span>
           <OfferStatusBadge status={offer.status} label={offer.statusLabel} />
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Original Amount</span>
+          <span className="text-sm text-gray-600">Available Amount ({offer.liquidityCurrency})</span>
           <span className="text-sm font-medium text-gray-900">{offer.originalAmount}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Traded Amount</span>
+          <span className="text-sm text-gray-600">Traded Amount ({offer.liquidityCurrency})</span>
           <span className="text-sm font-medium text-gray-900">{offer.tradedAmount} ({offer.tradedPercentage})</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Remaining Amount</span>
+          <span className="text-sm text-gray-600">Remaining Amount ({offer.liquidityCurrency})</span>
           <span className="text-sm font-medium text-gray-900">{offer.remainingAmount} ({offer.remainingPercentage})</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Min Trade Amount</span>
+          <span className="text-sm text-gray-600">Min Trade Amount ({offer.tradeLimitCurrency})</span>
           <span className="text-sm font-medium text-gray-900">{offer.minTradeAmount}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Max Trade Amount</span>
+          <span className="text-sm text-gray-600">Max Trade Amount ({offer.tradeLimitCurrency})</span>
           <span className="text-sm font-medium text-gray-900">{offer.maxTradeAmount}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
@@ -75,4 +85,3 @@ export default function OfferInfoCard({ offer }: OfferInfoCardProps) {
     </div>
   )
 }
-

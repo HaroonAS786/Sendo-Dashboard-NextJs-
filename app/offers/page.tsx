@@ -10,6 +10,7 @@ import OfferTable, { type Offer } from '@/components/offers/OfferTable'
 import { Pagination } from '@/components/ui/pagination'
 import { offersFetcher, type ApiOffer } from '@/api/offers'
 import { swrConfig } from '@/lib/swr-config'
+import { getOfferDisplayContext, relabelAmountCurrency } from '@/lib/offer-display'
 
 export default function OffersPage() {
   const router = useRouter()
@@ -208,15 +209,12 @@ export default function OffersPage() {
       return 'active'
     }
 
-    const getCurrency = (pair: string): string => {
-      const parts = pair.split('/')
-      return parts[0] || ''
-    }
+    const offerDisplay = getOfferDisplayContext(offer.pair, offer.type)
 
     return {
       id: offer.offer_id,
-      type: offer.type.toLowerCase() as 'sell' | 'buy',
-      currency: getCurrency(offer.pair),
+      type: offerDisplay.displayAction,
+      currency: offerDisplay.tradeCurrency,
       user: {
         id: offer.user.id,
         name: offer.user.name,
@@ -227,8 +225,9 @@ export default function OffersPage() {
       rate: offer.rate,
       rateChange: offer.rate_change,
       rateChangeType: getRateChangeType(offer.rate_change),
-      availableAmount: offer.available_amount.amount,
-      minAmount: offer.available_amount.min,
+      availableAmount: relabelAmountCurrency(offer.available_amount.amount, offerDisplay.liquidityCurrency),
+      minAmount: relabelAmountCurrency(offer.available_amount.min, offerDisplay.tradeLimitCurrency),
+      maxAmount: relabelAmountCurrency(offer.available_amount.max, offerDisplay.tradeLimitCurrency),
       paymentMethod: offer.payment_method,
       status: getStatus(offer.status),
       statusLabel: offer.status,

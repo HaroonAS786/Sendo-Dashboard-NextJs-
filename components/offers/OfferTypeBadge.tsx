@@ -13,8 +13,7 @@ export default function OfferTypeBadge({ type, currency }: OfferTypeBadgeProps) 
 
   return (
     <button className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${typeClasses[type]}`}>
-      {type === 'sell' ? 'Sell' : 'Buy'} {currency}
+      {type === 'sell' ? 'SELL' : 'BUY'} {currency}
     </button>
   )
 }
-
