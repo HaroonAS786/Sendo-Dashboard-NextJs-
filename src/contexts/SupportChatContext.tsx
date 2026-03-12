@@ -13,7 +13,6 @@ import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 import { Message, uploadChatAttachments } from "../api/messages";
 
-
 type BaseUser = { id: string; email?: string; name?: string };
 
 interface SupportChatContextValue {
@@ -47,11 +46,6 @@ const SupportChatContext = createContext<SupportChatContextValue | undefined>(
 );
 
 const buildSocketUrl = () => {
-//   const baseApi = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-//   if (baseApi) {
-//     console.log("baseApi", baseApi);
-//     return `${baseApi}/chat`;
-//   }
   return "https://currency-exhange-dev.onrender.com/chat";
 };
 
@@ -71,6 +65,35 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
   const [messages, setMessages] = useState<Message[]>([]);
   const [typingUsers, setTypingUsers] = useState<BaseUser[]>([]);
 
+  const getLatestToken = useCallback(() => {
+    if (typeof window === "undefined") {
+      return token;
+    }
+
+    return localStorage.getItem("access_token") || token;
+  }, [token]);
+
+  const applySocketAuth = useCallback(
+    (socket: Socket | null) => {
+      const latestToken = getLatestToken();
+      if (!socket || !latestToken) {
+        return null;
+      }
+
+      socket.auth = {
+        ...(typeof socket.auth === "object" && socket.auth ? socket.auth : {}),
+        token: latestToken,
+      };
+      socket.io.opts.extraHeaders = {
+        ...(socket.io.opts.extraHeaders || {}),
+        Authorization: `Bearer ${latestToken}`,
+      };
+
+      return latestToken;
+    },
+    [getLatestToken]
+  );
+
   useEffect(() => {
     currentChatIdRef.current = currentChatId;
   }, [currentChatId]);
@@ -79,19 +102,15 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     messagesRef.current = messages;
   }, [messages]);
 
-  const joinChat = useCallback(
-    (chatId: string) => {
-      console.log("joining chat", chatId);
-      if (!chatId) return;
-      desiredChatsRef.current.add(chatId);
-      const socket = socketRef.current;
-      if (socket && socket.connected) {
-        console.log("socket connected", socket);
-        socket.emit("join_chat", { chatId });
-      }
-    },
-    []
-  );
+  const joinChat = useCallback((chatId: string) => {
+    if (!chatId) return;
+
+    desiredChatsRef.current.add(chatId);
+    const socket = socketRef.current;
+    if (socket && socket.connected) {
+      socket.emit("join_chat", { chatId });
+    }
+  }, []);
 
   const setActiveChat = useCallback(
     (chatId: string, initialMessages: Message[] = []) => {
@@ -106,7 +125,6 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
 
   const setChatMessages = useCallback(
     (chatId: string, newMessages: Message[]) => {
-        console.log("setting chat messages", chatId, newMessages);
       if (!chatId) return;
       joinChat(chatId);
       if (currentChatIdRef.current !== chatId) {
@@ -129,7 +147,6 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
   }, []);
 
   const handleNewMessage = useCallback((message: Message) => {
-    console.log("handleNewMessage running", message);
     if (!message?.chat_id) return;
     const activeChatId = currentChatIdRef.current;
     if (!activeChatId || activeChatId !== message.chat_id) return;
@@ -137,18 +154,16 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     setMessages((prev) => {
       const existingIndex = prev.findIndex((m) => m.id === message.id);
       if (existingIndex !== -1) {
-        console.log("updating message", message);
         return prev.map((m, index) =>
           index === existingIndex ? { ...m, ...message } : m
         );
       }
-      console.log("adding message", message);
+
       return [...prev, message];
     });
   }, []);
 
   const handleMessageAck = useCallback((message: Message) => {
-    console.log("handleMessageAck running", message);
     if (!message?.chat_id || !message?.id) return;
     if (currentChatIdRef.current !== message.chat_id) return;
     setMessages((prev) =>
@@ -161,7 +176,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       if (!chatId || !messageId) return;
       if (currentChatIdRef.current !== chatId) return;
       setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, isRead: true } : m))
+        prev.map((m) => (m.id === messageId ? { ...m, is_read: true } : m))
       );
     },
     []
@@ -170,13 +185,17 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
   const SOCKET_URL = useMemo(() => buildSocketUrl(), []);
 
   useEffect(() => {
-    if (!token) {
+    const liveToken = getLatestToken();
+
+    if (!liveToken) {
       if (socketRef.current) {
         socketRef.current.removeAllListeners();
+        socketRef.current.io.removeAllListeners();
         socketRef.current.disconnect();
         socketRef.current = null;
       }
       setConnected(false);
+      setIsConnecting(false);
       setActiveUsers([]);
       clearChat();
       desiredChatsRef.current.clear();
@@ -184,20 +203,17 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     }
 
     const socket = io(SOCKET_URL, {
-        transports: ["polling", "websocket"], 
-  
-  // 👇 This now works because "polling" (HTTP) handles the initial handshake
-  extraHeaders: { Authorization: `Bearer ${token}` },
-  
-  auth: { token },
-  autoConnect: true,
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelay: 500,
-        reconnectionDelayMax: 5000,
-        timeout: 20000,
-        forceNew: false,
-        upgrade: true,
+      transports: ["polling", "websocket"],
+      extraHeaders: { Authorization: `Bearer ${liveToken}` },
+      auth: { token: liveToken },
+      autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
+      forceNew: false,
+      upgrade: true,
     });
 
     socketRef.current = socket;
@@ -213,13 +229,8 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       });
     });
 
-    socket.on('joined', (data) => {
-      console.log('Member joined:........', data);
-      // data: { chatId, userId, userEmail, timestamp, message }
-      // if (data.userId !== user?.id) {
-      //   console.warn("marking all read for chat")
-      //   markAllRead(data.chatId);
-      // }
+    socket.on("joined", () => {
+      setIsConnecting(false);
     });
 
     socket.on("disconnect", () => {
@@ -228,17 +239,19 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     });
 
     socket.on("connect_error", (error) => {
-      console.error("⚠️ Connection error:", error);
+      applySocketAuth(socket);
+      console.error("Socket connection error:", error);
       setIsConnecting(true);
       setConnected(false);
     });
 
-    socket.on("reconnect_attempt", () => {
+    socket.io.on("reconnect_attempt", () => {
+      applySocketAuth(socket);
       setConnected(false);
       setIsConnecting(true);
     });
 
-    socket.on("reconnect", () => {
+    socket.io.on("reconnect", () => {
       setConnected(true);
       setIsConnecting(false);
       desiredChatsRef.current.forEach((chatId) => {
@@ -248,7 +261,7 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       });
     });
 
-    socket.on("reconnect_error", () => {
+    socket.io.on("reconnect_error", () => {
       setConnected(false);
       setIsConnecting(true);
     });
@@ -296,13 +309,14 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
 
     return () => {
       socket.removeAllListeners();
+      socket.io.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
       setConnected(false);
       setIsConnecting(false);
       setActiveUsers([]);
     };
-  }, [SOCKET_URL, clearChat, handleMessageAck, handleMessageReadLocal, handleNewMessage, token]);
+  }, [SOCKET_URL, applySocketAuth, clearChat, getLatestToken, handleMessageAck, handleMessageReadLocal, handleNewMessage, token]);
 
   const sendMessage = useCallback(
     async (
@@ -310,13 +324,17 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       content: string,
       type: Message["type"] = "TEXT"
     ): Promise<boolean> => {
-      console.log("sendMessage", chatId, content, type);
       if (!chatId || !content?.trim()) return false;
       const socket = socketRef.current;
-     
-      console.log("socket", socket);
       if (!socket) return false;
-      console.log("socket connected", socket.connected, isConnecting);
+
+      const liveToken = applySocketAuth(socket);
+      if (!liveToken) {
+        return false;
+      }
+
+      joinChat(chatId);
+
       if (!socket.connected || isConnecting) {
         try {
           socket.connect();
@@ -324,11 +342,11 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
           console.warn("Socket reconnection attempt failed", error);
         }
       }
-      console.log("sending message to socket", chatId, content, type);
+
       socket.emit("send_message", { chatId, content, type });
       return true;
     },
-    [isConnecting]
+    [applySocketAuth, isConnecting, joinChat]
   );
 
   const sendImage = useCallback(
@@ -340,17 +358,15 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       if (!chatId || !imageUris || imageUris.length === 0) return false;
 
       try {
-        // Convert image URIs/data to File objects
         const files: File[] = [];
 
         for (let i = 0; i < imageUris.length; i++) {
           const imageUri = imageUris[i];
-          
+
           try {
             let blob: Blob;
-            
+
             if (imageData?.[i]) {
-              // Convert base64 to blob
               const base64Data = imageData[i];
               const byteCharacters = atob(base64Data);
               const byteNumbers = new Array(byteCharacters.length);
@@ -358,15 +374,15 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
                 byteNumbers[j] = byteCharacters.charCodeAt(j);
               }
               const byteArray = new Uint8Array(byteNumbers);
-              blob = new Blob([byteArray], { type: 'image/jpeg' });
+              blob = new Blob([byteArray], { type: "image/jpeg" });
             } else {
-              // Fetch from URL
               const response = await fetch(imageUri);
               blob = await response.blob();
             }
 
-            // Create File object from blob
-            const file = new File([blob], `image-${i}.jpg`, { type: blob.type || 'image/jpeg' });
+            const file = new File([blob], `image-${i}.jpg`, {
+              type: blob.type || "image/jpeg",
+            });
             files.push(file);
           } catch (fileSystemError) {
             console.error(`Error converting image ${i} to file:`, fileSystemError);
@@ -377,17 +393,19 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
           throw new Error("Failed to convert any images to files");
         }
 
-        // Upload using REST API
         const uploadedMessages = await uploadChatAttachments(chatId, files);
-        
+
         if (uploadedMessages && uploadedMessages.length > 0) {
-          // Add messages to the messages array, checking for duplicates
           setMessages((prevMessages) => {
-            const existingMessageIds = new Set(prevMessages.map(m => m.id));
-            const newMessages = uploadedMessages.filter(msg => !existingMessageIds.has(msg.id));
-            return newMessages.length > 0 ? [...prevMessages, ...newMessages] : prevMessages;
+            const existingMessageIds = new Set(prevMessages.map((m) => m.id));
+            const newMessages = uploadedMessages.filter(
+              (msg) => !existingMessageIds.has(msg.id)
+            );
+            return newMessages.length > 0
+              ? [...prevMessages, ...newMessages]
+              : prevMessages;
           });
-          
+
           return true;
         }
 
@@ -400,15 +418,12 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     []
   );
 
-  const setTyping = useCallback(
-    (chatId: string, typing: boolean) => {
-      if (!chatId) return;
-      const socket = socketRef.current;
-      if (!socket || !socket.connected) return;
-      socket.emit("message:typing", { chatId, typing });
-    },
-    []
-  );
+  const setTyping = useCallback((chatId: string, typing: boolean) => {
+    if (!chatId) return;
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return;
+    socket.emit("message:typing", { chatId, typing });
+  }, []);
 
   const markRead = useCallback(
     (chatId: string, messageId: string) => {
@@ -422,26 +437,23 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
     [handleMessageReadLocal]
   );
 
-  const markAllRead = useCallback(
-    (chatId: string) => {
-      if (!chatId) return;
-      const socket = socketRef.current;
-      const existing = messagesRef.current;
-      if (socket && socket.connected && currentChatIdRef.current === chatId) {
-        existing.forEach((message) => {
-          if (!message.is_read) {
-            socket.emit("message:read", { chatId, messageId: message.id });
-          }
-        });
-      }
-      setMessages((prev) =>
-        prev.map((message) =>
-          message.is_read ? message : { ...message, is_read: true }
-        )
-      );
-    },
-    []
-  );
+  const markAllRead = useCallback((chatId: string) => {
+    if (!chatId) return;
+    const socket = socketRef.current;
+    const existing = messagesRef.current;
+    if (socket && socket.connected && currentChatIdRef.current === chatId) {
+      existing.forEach((message) => {
+        if (!message.is_read) {
+          socket.emit("message:read", { chatId, messageId: message.id });
+        }
+      });
+    }
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.is_read ? message : { ...message, is_read: true }
+      )
+    );
+  }, []);
 
   const getMessages = useCallback(() => messagesRef.current, []);
 
@@ -467,18 +479,18 @@ export const SupportChatProvider: React.FC<React.PropsWithChildren> = ({
       activeUsers,
       clearChat,
       connected,
-      isConnecting,
       currentChatId,
+      getMessages,
+      isConnecting,
       markAllRead,
       markRead,
       messages,
-      sendMessage,
       sendImage,
+      sendMessage,
       setActiveChat,
       setChatMessages,
       setTyping,
       typingUsers,
-      getMessages,
     ]
   );
 
@@ -498,4 +510,3 @@ export const useSupportChat = () => {
   }
   return context;
 };
-
