@@ -80,7 +80,7 @@ export default function OfferDetailPage() {
   }
 
   const getInitials = (name: string) => {
-    if (!name || !name.trim()) return '—'
+    if (!name || !name.trim()) return 'â€”'
     return name
       .trim()
       .split(' ')
@@ -99,9 +99,11 @@ export default function OfferDetailPage() {
     return { name: methodString, processingTime: undefined }
   }
 
-  const getDeviationType = (deviation: string): 'positive' | 'negative' => {
+  const getDeviationType = (deviation: string): 'positive' | 'negative' | 'neutral' => {
+    if (deviation === 'N/A') return 'neutral'
     if (deviation.startsWith('+')) return 'positive'
-    return 'negative'
+    if (deviation.startsWith('-')) return 'negative'
+    return 'neutral'
   }
 
   const getRiskLevel = (riskLevel: string): 'low' | 'medium' | 'high' => {
@@ -207,8 +209,10 @@ export default function OfferDetailPage() {
       perUnit: data.exchange_rate.per_unit,
       deviation: data.risk_assessment.rate_deviation,
       deviationType: getDeviationType(data.risk_assessment.rate_deviation),
-      marketRate: '—', // Not provided in API
-      offerRate: data.exchange_rate.rate,
+      marketRate: data.exchange_rate.market_comparison?.current_market_rate || 'N/A',
+      offerRate:
+        data.exchange_rate.market_comparison?.this_offer_rate ||
+        `${data.exchange_rate.rate} ${data.exchange_rate.per_unit}`,
     },
     paymentMethods: data.payment_methods.map(parsePaymentMethod),
     terms: data.terms_and_notes,
@@ -448,7 +452,7 @@ export default function OfferDetailPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-1">Offer Details #{mappedOfferData.id}</h1>
             <p className="text-sm text-gray-600">
-              Created by {mappedOfferData.owner.name} • Posted: {mappedOfferData.created}
+              Created by {mappedOfferData.owner.name} â€¢ Posted: {mappedOfferData.created}
             </p>
           </div>
           <div className="flex gap-3">
@@ -456,7 +460,7 @@ export default function OfferDetailPage() {
               onClick={handleBack}
               className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-300 transition-colors"
             >
-              ← Back to Offers
+              â† Back to Offers
             </button>
             {isPaused ? (
               <button
@@ -588,6 +592,3 @@ export default function OfferDetailPage() {
     </div>
   )
 }
-
-
-

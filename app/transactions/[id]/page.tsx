@@ -49,15 +49,34 @@ const mapStatus = (status: string | null | undefined): { status: 'active' | 'buy
 
 // Helper function to format currency amount
 const formatCurrency = (amount: string | null | undefined, currency: string | null | undefined): string => {
-  if (!amount || !currency) return 'N/A'
+  if (!amount || !currency || currency === 'N/A') return 'N/A'
+
   const numAmount = parseFloat(amount)
-  if (isNaN(numAmount)) return `${amount} ${currency}`
-  
+  if (Number.isNaN(numAmount)) return 'N/A'
+
   const formatted = numAmount.toLocaleString('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })
   return `${formatted} ${currency}`
+}
+
+const parseAmount = (amount: string | null | undefined): number | null => {
+  if (!amount) return null
+  const parsed = parseFloat(amount)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+const getForeignCurrency = (fromCurrency: string | null | undefined, toCurrency: string | null | undefined): string => {
+  if (fromCurrency === 'XAF' && toCurrency && toCurrency !== 'XAF') return toCurrency
+  if (toCurrency === 'XAF' && fromCurrency && fromCurrency !== 'XAF') return fromCurrency
+  return fromCurrency || toCurrency || 'N/A'
+}
+
+const normalizeRateToXafPerForeign = (rate: string | null | undefined): number | null => {
+  const parsed = parseAmount(rate)
+  if (parsed === null || parsed <= 0) return null
+  return parsed > 1 ? parsed : 1 / parsed
 }
 
 // Helper function to format date
@@ -139,28 +158,26 @@ export default function TransactionDetailPage() {
     const statusMapping = mapStatus(transactionDetail.status)
     const tradeInfo = transactionDetail.trade_info
 
-    // Use backend currency_pair if available, otherwise build from trade_info
-    const fromCurrency = tradeInfo?.from_currency || 'N/A'
-    const toCurrency = tradeInfo?.to_currency || transactionDetail.currency || 'XAF'
+    const fromCurrency = tradeInfo?.from_currency || null
+    const toCurrency = tradeInfo?.to_currency || transactionDetail.currency || null
+    const foreignCurrencyLabel = getForeignCurrency(fromCurrency, toCurrency)
     const currencyPair = transactionDetail.currency_pair ||
-      (fromCurrency !== 'N/A' ? `${fromCurrency}/${toCurrency}` : transactionDetail.currency || 'N/A')
+      (fromCurrency && toCurrency ? `${fromCurrency}/${toCurrency}` : transactionDetail.currency || 'N/A')
 
-    // Use the actual exchange rate from the Exchange model
-    let exchangeRate = 'N/A'
-    if (tradeInfo?.exchange_rate) {
-      const rate = parseFloat(tradeInfo.exchange_rate)
-      if (!isNaN(rate)) {
-        exchangeRate = `${rate.toFixed(2)} ${toCurrency} per ${fromCurrency}`
-      }
-    }
+    const rawForeignAmount = tradeInfo?.requested_amount || transactionDetail.amount_requested || null
+    const rawXafAmount = tradeInfo?.paid_amount || transactionDetail.amount_paid || transactionDetail.amount_requested || null
+    const normalizedRate = normalizeRateToXafPerForeign(tradeInfo?.exchange_rate)
+    const derivedRate = (() => {
+      const foreignAmount = parseAmount(rawForeignAmount)
+      const xafAmount = parseAmount(rawXafAmount)
+      if (foreignAmount === null || xafAmount === null || foreignAmount <= 0) return null
+      return xafAmount / foreignAmount
+    })()
+    const displayRate = normalizedRate ?? derivedRate
+    const exchangeRate = displayRate !== null && foreignCurrencyLabel !== 'N/A'
+      ? `${displayRate.toFixed(2)} XAF per 1 ${foreignCurrencyLabel}`
+      : 'N/A'
 
-    // Foreign currency amount comes from ExchangeRequest.requested_amount (what the user asked for)
-    // XAF amount comes from Transaction.amount_paid (what the wallet was charged/credited)
-    const foreignAmount = tradeInfo?.requested_amount || null
-    const foreignCurrency = tradeInfo?.payment_currency || fromCurrency
-    const xafAmount = transactionDetail.amount_paid
-
-    // Escrow: use the actual escrow amount from WalletHoldBalance, currency is always XAF
     const escrowAmount = transactionDetail.escrow_amount
     const escrowStatusText = transactionDetail.escrow_status
     let escrowDisplay = 'N/A'
@@ -169,19 +186,37 @@ export default function TransactionDetailPage() {
       escrowDisplay = `${statusLabel} (${formatCurrency(escrowAmount, 'XAF')})`
     }
 
+    const deadline = transactionDetail.expires_at
+      ? new Date(transactionDetail.expires_at)
+      : new Date(new Date(transactionDetail.created_at).getTime() + 24 * 60 * 60 * 1000)
+
+    let timer = '24h window'
+    if (statusMapping.status === 'completed') {
+      timer = 'Completed'
+    } else if (!Number.isNaN(deadline.getTime())) {
+      const diff = deadline.getTime() - Date.now()
+      if (diff <= 0) {
+        timer = 'Expired'
+      } else {
+        const hours = Math.floor(diff / (1000 * 60 * 60))
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+        timer = `${hours}h ${minutes}m remaining`
+      }
+    }
+
     return {
       id: transactionDetail.reference || transactionDetail.id,
       status: statusMapping.status,
       statusLabel: statusMapping.label,
       currencyPair,
       exchangeRate,
-      fromCurrency: foreignCurrency,
-      toCurrency,
-      amountFrom: formatCurrency(foreignAmount, foreignCurrency),
-      amountTo: formatCurrency(xafAmount, 'XAF'),
+      fromCurrency: foreignCurrencyLabel,
+      toCurrency: 'XAF',
+      amountFrom: formatCurrency(rawForeignAmount, foreignCurrencyLabel),
+      amountTo: formatCurrency(rawXafAmount, 'XAF'),
       escrowStatus: escrowDisplay,
       paymentMethod: transactionDetail.payment_method || 'N/A',
-      timer: 'N/A',
+      timer,
       created: formatDate(transactionDetail.created_at),
     }
   }, [transactionDetail])
@@ -205,10 +240,20 @@ export default function TransactionDetailPage() {
         }
       }
 
-      // Try to extract common payment method fields
-      const type = paymentMethod.type || paymentMethod.method || 'N/A'
-      const account = paymentMethod.account || paymentMethod.email || paymentMethod.account_number || 'N/A'
-      const iban = paymentMethod.iban || paymentMethod.account_iban || 'N/A'
+      const details =
+        paymentMethod.details && typeof paymentMethod.details === 'object'
+          ? paymentMethod.details
+          : paymentMethod
+
+      const type = paymentMethod.type || paymentMethod.method || details.type || 'N/A'
+      const account =
+        details.account ||
+        details.email ||
+        details.account_name ||
+        details.account_number ||
+        paymentMethod.account ||
+        'N/A'
+      const iban = details.iban || details.account_iban || paymentMethod.iban || 'N/A'
 
       return { type, account, iban }
     }
@@ -374,8 +419,8 @@ export default function TransactionDetailPage() {
             onClick={handleBack}
             className="mt-4 px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium"
           >
-            Back to Transactions
-          </button>
+              {'<- Back to Transactions'}
+            </button>
         </div>
       </div>
     )
@@ -391,8 +436,8 @@ export default function TransactionDetailPage() {
             onClick={handleBack}
             className="mt-4 px-4 py-2 bg-yellow-600 text-white rounded-md text-sm font-medium"
           >
-            Back to Transactions
-          </button>
+              {'<- Back to Transactions'}
+            </button>
         </div>
       </div>
     )
@@ -412,7 +457,7 @@ export default function TransactionDetailPage() {
               onClick={handleBack}
               className="text-gray-700 bg-white border border-gray-300 rounded-md px-2 py-1 text-sm font-medium"
             >
-              ← Back to Transactions
+              {'<- Back to Transactions'}
             </button>
             <button
               onClick={handleExport}

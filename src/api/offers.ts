@@ -83,9 +83,17 @@ export interface OfferInfo {
   last_updated: string
 }
 
+export interface ExchangeRateMarketComparison {
+  current_market_rate: string
+  this_offer_rate: string
+  deviation_percentage: string
+  deviation_label: string
+}
+
 export interface ExchangeRate {
   rate: string
   per_unit: string
+  market_comparison?: ExchangeRateMarketComparison
 }
 
 export interface OfferOwner {

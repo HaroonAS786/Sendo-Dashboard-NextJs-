@@ -20,8 +20,12 @@ interface TransactionInfoProps {
 }
 
 export default function TransactionInfo({ transaction }: TransactionInfoProps) {
-  const isTimerUrgent = transaction.timer.includes('remaining') &&
-    parseInt(transaction.timer.split(':')[0]) < 10
+  const remainingHoursMatch = transaction.timer.match(/^(\d+)h/)
+  const remainingHours = remainingHoursMatch ? parseInt(remainingHoursMatch[1], 10) : null
+  const isTimerUrgent =
+    transaction.timer.includes('remaining') &&
+    remainingHours !== null &&
+    remainingHours < 10
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">

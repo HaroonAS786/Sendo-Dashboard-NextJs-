@@ -4,13 +4,18 @@ interface ExchangeRateCardProps {
   rate: string
   perUnit: string
   deviation: string
-  deviationType: 'positive' | 'negative'
+  deviationType: 'positive' | 'negative' | 'neutral'
   marketRate: string
   offerRate: string
 }
 
 export default function ExchangeRateCard({ rate, perUnit, deviation, deviationType, marketRate, offerRate }: ExchangeRateCardProps) {
-  const deviationColor = deviationType === 'positive' ? 'text-green-600' : 'text-green-600'
+  const comparisonUnavailable = deviation === 'N/A' || marketRate === 'N/A'
+  const badgeClassName = comparisonUnavailable
+    ? 'bg-gray-100 text-gray-600'
+    : deviationType === 'positive'
+      ? 'bg-green-100 text-green-600'
+      : 'bg-red-100 text-red-600'
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -21,8 +26,10 @@ export default function ExchangeRateCard({ rate, perUnit, deviation, deviationTy
           <p className="text-sm text-gray-600">{perUnit}</p>
         </div>
         <div>
-          <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium bg-green-100 ${deviationColor} mb-4`}>
-            {deviation} {deviationType === 'positive' ? 'above' : 'below'} market rate
+          <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${badgeClassName} mb-4`}>
+            {comparisonUnavailable
+              ? 'Market comparison unavailable'
+              : `${deviation} ${deviationType === 'positive' ? 'above' : 'below'} market rate`}
           </span>
         </div>
         <div className="pt-4 border-t border-gray-200 space-y-2">
@@ -39,4 +46,3 @@ export default function ExchangeRateCard({ rate, perUnit, deviation, deviationTy
     </div>
   )
 }
-
