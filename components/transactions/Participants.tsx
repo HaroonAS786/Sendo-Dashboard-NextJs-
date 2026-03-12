@@ -18,16 +18,18 @@ interface Participant {
 interface ParticipantsProps {
   seller?: Participant
   buyer?: Participant
+  fromCurrency?: string
 }
 
-export default function Participants({ seller, buyer }: ParticipantsProps) {
+export default function Participants({ seller, buyer, fromCurrency }: ParticipantsProps) {
+  const currency = fromCurrency || 'N/A'
   return (
     <div className="bg-gray-100 rounded-lg p-6">
       <h3 className="text-lg font-semibold text-gray-900 mb-4">Participants</h3>
-      
+
       {/* Seller */}
       <div className="mb-6">
-        <p className="text-xs font-medium text-gray-500 uppercase mb-3">SELLER (SENDING EUR)</p>
+        <p className="text-xs font-medium text-gray-500 uppercase mb-3">SELLER (SENDING {currency})</p>
         <div className="bg-white rounded-lg p-4 mb-3">
           <div className="flex items-center gap-3 mb-3">
             {seller?.initials && (
@@ -60,7 +62,7 @@ export default function Participants({ seller, buyer }: ParticipantsProps) {
 
       {/* Buyer */}
       <div>
-        <p className="text-xs font-medium text-gray-500 uppercase mb-3">BUYER (RECEIVING EUR)</p>
+        <p className="text-xs font-medium text-gray-500 uppercase mb-3">BUYER (RECEIVING {currency})</p>
         <div className="bg-white rounded-lg p-4">
           <div className="flex items-center gap-3 mb-3">
             {buyer?.initials && (

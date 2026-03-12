@@ -60,32 +60,48 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
   const seller = backendTx.participants?.seller || backendTx.user || { id: '', name: 'Unknown', email: '' }
   const buyer = backendTx.participants?.buyer || { id: '', name: 'Unknown', email: '' }
 
-  // Extract currency pair from description or use default
-  // For EXCHANGE type, we might need to infer from context
-  // For now, using a default format
-  const currencyPair = backendTx.currency_pair ? backendTx.currency_pair : "N/A";
+  const currencyPair = backendTx.currency_pair || 'N/A'
+
+  // Determine display amounts based on currency pair
+  // Transaction amounts (amount_requested, amount_paid) are always in XAF
+  // For exchange transactions, the foreign currency amount comes from exchange request's requested_amount
+  let amountToReceive: string
+  let amountToSend: string
+
+  if (backendTx.currency_pair && backendTx.requested_amount) {
+    const [fromCurrency, toCurrency] = backendTx.currency_pair.split('/')
+    // Seller sends fromCurrency, buyer sends toCurrency (XAF)
+    // "Amount to Receive" = foreign currency amount (what buyer gets)
+    // "Amount to Send" = XAF amount (what buyer pays)
+    amountToReceive = formatCurrency(backendTx.requested_amount, fromCurrency || 'N/A')
+    amountToSend = formatCurrency(backendTx.amount_paid, toCurrency || 'XAF')
+  } else {
+    // Non-exchange transactions: both amounts are in the transaction's currency
+    amountToReceive = formatCurrency(backendTx.amount_requested, backendTx.currency)
+    amountToSend = formatCurrency(backendTx.amount_paid, backendTx.currency)
+  }
 
   return {
-    id:  backendTx.id || backendTx.reference,
+    id: backendTx.id || backendTx.reference,
     status: statusMapping.status,
     statusLabel: statusMapping.label,
     seller: {
       id: seller.id,
       name: seller.name,
       initials: getInitials(seller.name),
-      verified: false, // Default to true, can be updated if API provides this
+      verified: false,
     },
     buyer: {
       id: buyer.id,
       name: buyer.name,
       initials: getInitials(buyer.name),
-      verified: false, // Default to true, can be updated if API provides this
+      verified: false,
     },
     currencyPair,
-    amountToReceive: formatCurrency(backendTx.amount_requested, backendTx.currency),
-    amountToSend: formatCurrency(backendTx.amount_paid, backendTx.currency),
+    amountToReceive,
+    amountToSend,
     paymentMethod: backendTx.payment_method || 'N/A',
-    timeRemaining: 'N/A', // This would need to be calculated from created_at/expires_at if available
+    timeRemaining: 'N/A',
   }
 }
 

@@ -138,19 +138,35 @@ export default function TransactionDetailPage() {
 
     const statusMapping = mapStatus(transactionDetail.status)
     const tradeInfo = transactionDetail.trade_info
-    const fromCurrency = tradeInfo?.from_currency || 'EUR'
-    const toCurrency = tradeInfo?.to_currency || transactionDetail.currency || 'XAF'
-    const currencyPair = `${fromCurrency}/${toCurrency}`
 
-    // Calculate exchange rate if we have both amounts
+    // Use backend currency_pair if available, otherwise build from trade_info
+    const fromCurrency = tradeInfo?.from_currency || 'N/A'
+    const toCurrency = tradeInfo?.to_currency || transactionDetail.currency || 'XAF'
+    const currencyPair = transactionDetail.currency_pair ||
+      (fromCurrency !== 'N/A' ? `${fromCurrency}/${toCurrency}` : transactionDetail.currency || 'N/A')
+
+    // Use the actual exchange rate from the Exchange model
     let exchangeRate = 'N/A'
-    if (transactionDetail.amount_requested && transactionDetail.amount_paid) {
-      const requested = parseFloat(transactionDetail.amount_requested)
-      const paid = parseFloat(transactionDetail.amount_paid)
-      if (!isNaN(requested) && !isNaN(paid) && requested > 0) {
-        const rate = paid / requested
+    if (tradeInfo?.exchange_rate) {
+      const rate = parseFloat(tradeInfo.exchange_rate)
+      if (!isNaN(rate)) {
         exchangeRate = `${rate.toFixed(2)} ${toCurrency} per ${fromCurrency}`
       }
+    }
+
+    // Foreign currency amount comes from ExchangeRequest.requested_amount (what the user asked for)
+    // XAF amount comes from Transaction.amount_paid (what the wallet was charged/credited)
+    const foreignAmount = tradeInfo?.requested_amount || null
+    const foreignCurrency = tradeInfo?.payment_currency || fromCurrency
+    const xafAmount = transactionDetail.amount_paid
+
+    // Escrow: use the actual escrow amount from WalletHoldBalance, currency is always XAF
+    const escrowAmount = transactionDetail.escrow_amount
+    const escrowStatusText = transactionDetail.escrow_status
+    let escrowDisplay = 'N/A'
+    if (escrowAmount) {
+      const statusLabel = escrowStatusText === 'ONGOING' ? 'Locked' : 'Released'
+      escrowDisplay = `${statusLabel} (${formatCurrency(escrowAmount, 'XAF')})`
     }
 
     return {
@@ -159,13 +175,13 @@ export default function TransactionDetailPage() {
       statusLabel: statusMapping.label,
       currencyPair,
       exchangeRate,
-      amountEUR: formatCurrency(transactionDetail.amount_requested, fromCurrency),
-      amountXAF: formatCurrency(transactionDetail.amount_paid, toCurrency),
-      escrowStatus: transactionDetail.balance_after 
-        ? `Locked (${formatCurrency(transactionDetail.balance_after, transactionDetail.currency)})`
-        : 'N/A',
+      fromCurrency: foreignCurrency,
+      toCurrency,
+      amountFrom: formatCurrency(foreignAmount, foreignCurrency),
+      amountTo: formatCurrency(xafAmount, 'XAF'),
+      escrowStatus: escrowDisplay,
       paymentMethod: transactionDetail.payment_method || 'N/A',
-      timer: 'N/A', // Timer would need to be calculated from expires_at if available
+      timer: 'N/A',
       created: formatDate(transactionDetail.created_at),
     }
   }, [transactionDetail])
@@ -425,6 +441,7 @@ export default function TransactionDetailPage() {
           <Participants
             seller={mappedParticipants?.seller}
             buyer={mappedParticipants?.buyer}
+            fromCurrency={mappedTransaction?.fromCurrency}
           />
           <TransactionTimeline
             timeline={mappedTimeline}

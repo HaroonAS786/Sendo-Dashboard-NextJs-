@@ -20,6 +20,10 @@ export interface BackendTransaction {
   payment_method: string
   source: string
   balance_after: string
+  exchange_rate?: string
+  requested_amount?: string
+  payment_currency?: string
+  exchange_currency?: string
   user?: TransactionUser
   participants?: {
     seller: {
@@ -120,6 +124,12 @@ export interface TransactionDetailTradeInfo {
   status?: string
   from_currency?: string
   to_currency?: string
+  exchange_rate?: string
+  requested_amount?: string
+  paid_amount?: string
+  payment_currency?: string
+  exchange_currency?: string
+  exchange_type?: string
 }
 
 export interface TransactionDetailParticipant {
@@ -142,11 +152,14 @@ export interface TransactionDetail {
   fee_applied: string
   amount_paid: string
   currency: string
+  currency_pair?: string
   reference: string
   description: string
   payment_method: string
   source: string
   balance_after: string
+  escrow_amount?: string
+  escrow_status?: string
   wallet_id?: string
   metadata?: TransactionDetailMetadata
   user?: TransactionUser

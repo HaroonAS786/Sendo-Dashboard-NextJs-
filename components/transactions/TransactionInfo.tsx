@@ -8,8 +8,10 @@ interface TransactionInfoProps {
     statusLabel: string
     currencyPair: string
     exchangeRate: string
-    amountEUR: string
-    amountXAF: string
+    fromCurrency: string
+    toCurrency: string
+    amountFrom: string
+    amountTo: string
     escrowStatus: string
     paymentMethod: string
     timer: string
@@ -18,7 +20,7 @@ interface TransactionInfoProps {
 }
 
 export default function TransactionInfo({ transaction }: TransactionInfoProps) {
-  const isTimerUrgent = transaction.timer.includes('remaining') && 
+  const isTimerUrgent = transaction.timer.includes('remaining') &&
     parseInt(transaction.timer.split(':')[0]) < 10
 
   return (
@@ -42,12 +44,12 @@ export default function TransactionInfo({ transaction }: TransactionInfoProps) {
           <span className="text-sm font-medium text-gray-900">{transaction.exchangeRate}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Amount (EUR)</span>
-          <span className="text-sm font-medium text-gray-900">{transaction.amountEUR}</span>
+          <span className="text-sm text-gray-600">Amount ({transaction.fromCurrency})</span>
+          <span className="text-sm font-medium text-gray-900">{transaction.amountFrom}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
-          <span className="text-sm text-gray-600">Amount (XAF)</span>
-          <span className="text-sm font-medium text-gray-900">{transaction.amountXAF}</span>
+          <span className="text-sm text-gray-600">Amount ({transaction.toCurrency})</span>
+          <span className="text-sm font-medium text-gray-900">{transaction.amountTo}</span>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-gray-100">
           <span className="text-sm text-gray-600">Escrow Status</span>
@@ -71,4 +73,3 @@ export default function TransactionInfo({ transaction }: TransactionInfoProps) {
     </div>
   )
 }
-
