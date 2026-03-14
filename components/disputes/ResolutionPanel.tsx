@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import ConfirmationModal from '@/components/ui/confirmation-modal'
 
 interface ResolutionPanelProps {
@@ -17,7 +17,10 @@ interface ResolutionPanelProps {
   onSaveNote?: (note: string) => Promise<void>
   isSavingNote?: boolean
   onRequestEvidence?: () => void
-  onResolve?: (resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT') => Promise<void>
+  onResolve?: (
+    resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT',
+    options?: { buyer_amount_xaf?: number; seller_amount_xaf?: number; resolution_note?: string }
+  ) => Promise<void>
   isResolving?: boolean
 }
 
@@ -42,24 +45,28 @@ export default function ResolutionPanel({
   const [adminNotes, setAdminNotes] = useState('')
   const [confirmationModalOpen, setConfirmationModalOpen] = useState(false)
   const [pendingResolution, setPendingResolution] = useState<'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT' | null>(null)
+  const [showSplitForm, setShowSplitForm] = useState(false)
+  const [buyerAmountXaf, setBuyerAmountXaf] = useState('')
+  const [sellerAmountXaf, setSellerAmountXaf] = useState('')
+
+  // Parse escrow amount number from the display string (e.g. "250.00 XAF" → 250)
+  const escrowNumeric = useMemo(() => {
+    const match = escrowAmount.replace(/,/g, '').match(/([\d.]+)/)
+    return match ? parseFloat(match[1]) : 0
+  }, [escrowAmount])
+
+  const splitTotal = (parseFloat(buyerAmountXaf) || 0) + (parseFloat(sellerAmountXaf) || 0)
+  const splitValid = escrowNumeric > 0 && Math.abs(splitTotal - escrowNumeric) < 0.01
 
   const handleConfirm = async () => {
-    // Save admin note if there's text and onSaveNote is provided
     if (adminNotes.trim() !== "" && onSaveNote !== undefined) {
-      console.log("Saving note");
       try {
         await onSaveNote(adminNotes.trim())
-        console.log("Note saved");
-        // Clear the notes field after successful save
         setAdminNotes('')
       } catch (error) {
-        // Error is handled in parent component, don't proceed with confirmation
         return
       }
     }
-    
-    // Proceed with resolution confirmation
-    //onConfirm(selectedResolution, adminNotes)
   }
 
   const handleSaveDraft = () => {
@@ -68,18 +75,40 @@ export default function ResolutionPanel({
 
   const handleResolutionClick = (resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT') => {
     if (!onResolve) return
+    if (resolution === 'SPLIT') {
+      setShowSplitForm(true)
+      setPendingResolution(null)
+      return
+    }
+    setShowSplitForm(false)
     setPendingResolution(resolution)
+    setConfirmationModalOpen(true)
+  }
+
+  const handleSplitConfirm = () => {
+    if (!splitValid) return
+    setPendingResolution('SPLIT')
     setConfirmationModalOpen(true)
   }
 
   const handleConfirmResolution = async () => {
     if (!onResolve || !pendingResolution || isResolving) return
-    
+
     try {
-      await onResolve(pendingResolution)
-      // Only close modal on success
+      const options: { buyer_amount_xaf?: number; seller_amount_xaf?: number; resolution_note?: string } = {}
+      if (adminNotes.trim()) {
+        options.resolution_note = adminNotes.trim()
+      }
+      if (pendingResolution === 'SPLIT') {
+        options.buyer_amount_xaf = parseFloat(buyerAmountXaf) || 0
+        options.seller_amount_xaf = parseFloat(sellerAmountXaf) || 0
+      }
+      await onResolve(pendingResolution, options)
       setConfirmationModalOpen(false)
       setPendingResolution(null)
+      setShowSplitForm(false)
+      setBuyerAmountXaf('')
+      setSellerAmountXaf('')
     } catch (error) {
       // Error is handled in parent component, keep modal open
     }
@@ -105,7 +134,7 @@ export default function ResolutionPanel({
       case 'RELEASE_TO_SELLER':
         return `Are you sure you want to release ${escrowAmount} to ${sellerName}? The buyer will receive nothing.`
       case 'SPLIT':
-        return `Are you sure you want to split ${escrowAmount} between both parties?`
+        return `Are you sure you want to split ${escrowAmount}? ${buyerName} gets ${buyerAmountXaf} XAF, ${sellerName} gets ${sellerAmountXaf} XAF.`
       default:
         return 'Are you sure you want to proceed with this resolution?'
     }
@@ -156,13 +185,94 @@ export default function ResolutionPanel({
             type="button"
             onClick={() => handleResolutionClick('SPLIT')}
             disabled={isResolving}
-            className="w-full flex items-start gap-3 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-left"
+            className={`w-full flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-left ${showSplitForm ? 'border-blue-500 bg-blue-50' : 'border-gray-300'}`}
           >
             <div className="flex-1">
               <span className="text-sm font-semibold text-gray-900">Split Escrow</span>
-              <p className="text-xs text-gray-600">Divide {escrowAmount} between both parties (50/50 or custom).</p>
+              <p className="text-xs text-gray-600">Divide {escrowAmount} between both parties.</p>
             </div>
           </button>
+
+          {/* Split Amount Inputs */}
+          {showSplitForm && (
+            <div className="p-4 border border-blue-200 rounded-lg bg-blue-50 space-y-3">
+              <p className="text-xs font-medium text-gray-700">
+                Total escrow: <span className="font-bold">{escrowAmount}</span> — amounts must add up exactly.
+              </p>
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {buyerName} (XAF)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={buyerAmountXaf}
+                    onChange={(e) => {
+                      setBuyerAmountXaf(e.target.value)
+                      // Auto-fill seller amount
+                      const buyerVal = parseFloat(e.target.value) || 0
+                      if (escrowNumeric > 0) {
+                        const remaining = Math.max(0, escrowNumeric - buyerVal)
+                        setSellerAmountXaf(remaining.toFixed(2))
+                      }
+                    }}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {sellerName} (XAF)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={sellerAmountXaf}
+                    onChange={(e) => {
+                      setSellerAmountXaf(e.target.value)
+                      // Auto-fill buyer amount
+                      const sellerVal = parseFloat(e.target.value) || 0
+                      if (escrowNumeric > 0) {
+                        const remaining = Math.max(0, escrowNumeric - sellerVal)
+                        setBuyerAmountXaf(remaining.toFixed(2))
+                      }
+                    }}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              {!splitValid && (buyerAmountXaf || sellerAmountXaf) && (
+                <p className="text-xs text-red-600">
+                  Total is {splitTotal.toFixed(2)} XAF — must equal {escrowNumeric.toFixed(2)} XAF.
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSplitConfirm}
+                  disabled={!splitValid || isResolving}
+                  className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Confirm Split
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSplitForm(false)
+                    setBuyerAmountXaf('')
+                    setSellerAmountXaf('')
+                  }}
+                  className="px-3 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-200"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           <button
             type="button"
@@ -193,7 +303,7 @@ export default function ResolutionPanel({
         <div className="flex gap-2 mt-3">
           <button
             onClick={handleConfirm}
-            disabled={isSavingNote}
+            disabled={isSavingNote || !adminNotes.trim()}
             className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
           >
             {isSavingNote ? (
@@ -202,15 +312,9 @@ export default function ResolutionPanel({
                 Saving...
               </>
             ) : (
-              'Confirm Resolution'
+              'Save Note'
             )}
           </button>
-          {/* <button
-            onClick={handleSaveDraft}
-            className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-200 transition-colors"
-          >
-            Save Draft
-          </button> */}
         </div>
       </div>
 
@@ -264,4 +368,3 @@ export default function ResolutionPanel({
     </div>
   )
 }
-

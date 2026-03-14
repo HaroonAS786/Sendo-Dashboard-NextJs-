@@ -417,23 +417,29 @@ export default function DisputeDetailPage() {
     setRequestEvidenceModalOpen(true)
   }
 
-  const handleResolve = async (resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT') => {
+  const handleResolve = async (
+    resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT',
+    options?: { buyer_amount_xaf?: number; seller_amount_xaf?: number; resolution_note?: string }
+  ) => {
     if (!disputeId) return
 
     setIsResolving(true)
     try {
-      await resolveDispute(disputeId, { resolution })
-      
-      const resolutionText = resolution === 'RELEASE_TO_BUYER' 
-        ? 'released to buyer' 
+      await resolveDispute(disputeId, {
+        resolution,
+        ...options,
+      })
+
+      const resolutionText = resolution === 'RELEASE_TO_BUYER'
+        ? 'released to buyer'
         : resolution === 'RELEASE_TO_SELLER'
         ? 'released to seller'
         : 'split between parties'
-      
+
       toast.success('Dispute resolved successfully', {
         description: `The escrow has been ${resolutionText}.`,
       })
-      
+
       // Refresh dispute data
       mutate()
     } catch (error: any) {

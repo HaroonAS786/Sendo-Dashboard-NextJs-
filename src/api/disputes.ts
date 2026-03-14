@@ -204,6 +204,9 @@ export async function requestDisputeEvidence(
 // Resolve Dispute Types
 export interface ResolveDisputeRequest {
   resolution: 'RELEASE_TO_BUYER' | 'RELEASE_TO_SELLER' | 'SPLIT'
+  resolution_note?: string
+  buyer_amount_xaf?: number
+  seller_amount_xaf?: number
 }
 
 export interface ResolveDisputeResponse {
