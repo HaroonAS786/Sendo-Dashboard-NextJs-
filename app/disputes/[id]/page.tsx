@@ -74,6 +74,15 @@ export default function DisputeDetailPage() {
     return match ? match[1] : '—'
   }
 
+  // Use the dedicated escrow_amount_xaf field from the API (always in XAF)
+  const getEscrowDisplayAmount = (): string => {
+    if (data?.escrow_amount_xaf) {
+      return `${data.escrow_amount_xaf.toLocaleString()} XAF`
+    }
+    // Fallback to parsing from escrow_status string
+    return extractEscrowAmount(data?.dispute_info?.escrow_status || '')
+  }
+
   const parseCountdown = (countdown: string): string => {
     if (!countdown || countdown.startsWith('-')) {
       return 'Expired'
@@ -140,7 +149,7 @@ export default function DisputeDetailPage() {
     paymentMethod: data.dispute_info.payment_method || '—',
     escrowStatus: data.dispute_info.escrow_status || '—',
     opened: formatDate(data.dispute_info.opened),
-    escrowAmount: extractEscrowAmount(data.dispute_info.escrow_status),
+    escrowAmount: getEscrowDisplayAmount(),
     buyerName: data.dispute_info.reported_by || '—',
     sellerName: data.dispute_info.against || '—',
     // Parse evidence array from backend and separate into buyer/seller arrays
@@ -530,6 +539,27 @@ export default function DisputeDetailPage() {
         )}
       </div>
 
+      {/* Resolved Banner */}
+      {(data.status === 'Resolved' || data.status === 'Auto-Refunded') && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span className="text-sm font-semibold text-green-800">
+              This dispute has been {data.status === 'Auto-Refunded' ? 'auto-refunded' : 'resolved'}
+              {data.resolution && ` — ${data.resolution.replace(/_/g, ' ').toLowerCase()}`}
+            </span>
+          </div>
+          {data.resolution_note && (
+            <p className="mt-2 text-sm text-green-700">Note: {data.resolution_note}</p>
+          )}
+          {data.resolved_at && (
+            <p className="mt-1 text-xs text-green-600">Resolved at: {formatDate(data.resolved_at)}</p>
+          )}
+        </div>
+      )}
+
       <div className="flex gap-6">
         {/* Main Content Area */}
         <div className="flex-1 space-y-6">
@@ -544,23 +574,44 @@ export default function DisputeDetailPage() {
 
         {/* Sidebar */}
         <div className="w-96">
-          <ResolutionPanel
-            autoRefundTime={mappedDisputeData.autoRefundTime}
-            escrowAmount={mappedDisputeData.escrowAmount}
-            buyerName={mappedDisputeData.buyerName}
-            sellerName={mappedDisputeData.sellerName}
-            onConfirm={handleConfirm}
-            onSaveDraft={handleSaveDraft}
-            onViewBuyerHistory={handleViewBuyerHistory}
-            onViewSellerHistory={handleViewSellerHistory}
-            onFlagBoth={handleFlagBoth}
-            onBanSeller={handleBanSeller}
-            onSaveNote={handleSaveNote}
-            isSavingNote={isSavingNote}
-            onRequestEvidence={handleRequestEvidence}
-            onResolve={handleResolve}
-            isResolving={isResolving}
-          />
+          {data.status === 'Resolved' || data.status === 'Auto-Refunded' ? (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="text-center py-8">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Dispute Resolved</h3>
+                <p className="text-sm text-gray-600 mb-1">
+                  Resolution: <span className="font-medium">{data.resolution?.replace(/_/g, ' ') || 'N/A'}</span>
+                </p>
+                {data.escrow_amount_xaf > 0 && (
+                  <p className="text-sm text-gray-600">
+                    Escrow: {data.escrow_amount_xaf.toLocaleString()} XAF
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <ResolutionPanel
+              autoRefundTime={mappedDisputeData.autoRefundTime}
+              escrowAmount={mappedDisputeData.escrowAmount}
+              buyerName={mappedDisputeData.buyerName}
+              sellerName={mappedDisputeData.sellerName}
+              onConfirm={handleConfirm}
+              onSaveDraft={handleSaveDraft}
+              onViewBuyerHistory={handleViewBuyerHistory}
+              onViewSellerHistory={handleViewSellerHistory}
+              onFlagBoth={handleFlagBoth}
+              onBanSeller={handleBanSeller}
+              onSaveNote={handleSaveNote}
+              isSavingNote={isSavingNote}
+              onRequestEvidence={handleRequestEvidence}
+              onResolve={handleResolve}
+              isResolving={isResolving}
+            />
+          )}
         </div>
       </div>
 

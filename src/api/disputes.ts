@@ -88,6 +88,9 @@ export interface DisputeDetailResponse {
   evidence: any[]
   chat_history: any[]
   resolution_options: ResolutionOptions
+  escrow_amount_xaf: number
+  foreign_amount: number
+  foreign_currency: string
   admin_notes: string | null
   status: string
   resolution: string | null
