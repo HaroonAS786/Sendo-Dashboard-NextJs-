@@ -212,7 +212,9 @@ export interface Dispute {
   exchange_request: {
     id: string
     requested_amount: string
+    paid_amount: string
     payment_currency: string
+    exchange_currency: string
   }
 }
 

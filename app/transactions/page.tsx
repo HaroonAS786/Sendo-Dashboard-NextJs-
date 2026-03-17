@@ -69,12 +69,11 @@ const mapTransaction = (backendTx: BackendTransaction): Transaction => {
   let amountToSend: string
 
   if (backendTx.currency_pair && backendTx.requested_amount) {
-    const [fromCurrency, toCurrency] = backendTx.currency_pair.split('/')
-    // Seller sends fromCurrency, buyer sends toCurrency (XAF)
-    // "Amount to Receive" = foreign currency amount (what buyer gets)
-    // "Amount to Send" = XAF amount (what buyer pays)
-    amountToReceive = formatCurrency(backendTx.requested_amount, fromCurrency || 'N/A')
-    amountToSend = formatCurrency(backendTx.amount_paid, toCurrency || 'XAF')
+    // requested_amount is always Foreign (exchange_currency)
+    // amount_paid is always XAF (payment_currency)
+    // Use actual currency fields from backend instead of deriving from pair
+    amountToReceive = formatCurrency(backendTx.requested_amount, backendTx.exchange_currency || 'EUR')
+    amountToSend = formatCurrency(backendTx.amount_paid, backendTx.payment_currency || 'XAF')
   } else {
     // Non-exchange transactions: both amounts are in the transaction's currency
     amountToReceive = formatCurrency(backendTx.amount_requested, backendTx.currency)
