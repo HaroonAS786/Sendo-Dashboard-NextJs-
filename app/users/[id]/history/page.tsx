@@ -674,7 +674,7 @@ function DisputesTab({ userId }: { userId: string }) {
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.reported_by.username}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">{dispute.partner.username}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">
-                        {dispute.exchange_request.requested_amount} {dispute.exchange_request.payment_currency}
+                        {dispute.exchange_request.paid_amount || dispute.exchange_request.requested_amount} {dispute.exchange_request.payment_currency} ≈ {dispute.exchange_request.requested_amount} {dispute.exchange_request.exchange_currency}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(dispute.status)}`}>
